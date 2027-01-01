@@ -6,7 +6,9 @@ Versi ujian pertama, grafik asas.
 
 ## Cara buka
 
-Muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk memuatkan three.js dan font.
+**[Main game ni](https://claude.ai/artifact/STYDWQQN44mTBMc7QP1K8z)** (link ini private: hanya pemilik boleh buka sehingga dikongsi)
+
+Atau muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk memuatkan three.js dan font.
 
 ## Cara main
 
