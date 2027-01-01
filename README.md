@@ -33,6 +33,8 @@ Kalau game perlahan, buka **How to play** dan tukar **Graphics** kepada Simple.
 
 Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untuk pusing, Space untuk jeda.
 
+Tekan **BM** di atas untuk bahasa Melayu, atau **EN** untuk bahasa Inggeris. Tekan lombong, ladang atau dok untuk pilih ke mana kargonya dihantar.
+
 ## Jalan cerita
 
 Tiga belas surat dari 1900 hingga 1920, dalam Bahasa Melayu atau Inggeris. Keputusan anda mengubah hubungan dengan Pejabat Residen, Rakyat dan Tauke, dan ada tiga pengakhiran. Watak-wataknya rekaan. Nota "Sejarah sebenar" adalah fakta. Cerita boleh dimatikan dalam **Story**.
