@@ -47,7 +47,7 @@ button.go{background:var(--go);border-color:var(--go);color:#fff}button.on{backg
 <header id="top"><h1>Perak transport tycoon</h1><b id="money">$0</b><b id="date">1 Jan 1900</b>
 <div id="spd"><button id="s0" aria-label="Pause">II</button><button id="s1">1x</button><button id="s3">3x</button><button id="s8">8x</button></div></header>
 <main id="view"><div id="load">Loading the map</div><div id="labels"></div>
-<div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Rotate map">↻</button></div>
+<div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Rotate map">↻</button><button id="zs" aria-label="Turn sound off"></button></div>
 <div id="ask" hidden></div><div id="toast" role="status" hidden></div>
 <section id="panel" hidden><button id="x" aria-label="Close panel">✕</button><div id="pb"></div></section></main>
 <nav id="tools"></nav>
@@ -154,7 +154,7 @@ let own=new Map;
 const carLen=v=>.42*(VT[v.t].w.length+1);
 const headAt=(p,d)=>{let k=0;while(k<p.t.length-1&&p.cum[k+1]<=d+1e-6)k++;return k};
 function hold(v,p){if(v.lim==null)return;const stopped=v.d>=p.cum[v.lim]-1e-6;for(let k=stopped?v.lim:headAt(p,Math.max(0,v.d-carLen(v)));k<=v.lim;k++)if(!stopAt.has(p.t[k]))own.set(p.t[k],v.id)}
-function holdAll(){own=new Map;for(const v of S.vehs){if(VT[v.t].m!=='rail'||v.st==='load')continue;const l=line(v.l);if(!l)continue;const p=route('rail',stop(l.s[v.from]).i,stop(l.s[v.to]).i);if(p){settle(v,p);hold(v,p)}}}
+function holdAll(){own=new Map;for(const v of S.vehs){if(VT[v.t].m!=='rail'||v.st==='load')continue;const l=line(v.l);if(!l)continue;const a0=startOf(v,l),b0=stop(l.s[v.to]),p=a0!=null&&b0&&route('rail',a0,b0.i);if(p){settle(v,p);hold(v,p)}}}
 const nextWait=(p,k)=>{for(k++;k<p.t.length-1;k++)if(S.sig[p.t[k]]||stopAt.has(p.t[k]))return k;return p.t.length-1};
 // After the network changes or a game loads, put the vehicle back on its current tile.
 function settle(v,p){if(v.nv===netV)return;if(v.nv!=null||v.ti!=null){const k=p.t.indexOf(v.ti);if(k>=0){if(Math.abs(p.cum[k]-v.d)>1.5)v.d=p.cum[k]}else if(v.ti!=null)v.d=0}v.d=Math.min(v.d,p.len);v.nv=netV;
@@ -199,9 +199,9 @@ const stop=id=>S.stops.find(s=>s.id===id),line=id=>S.lines.find(l=>l.id===id);
 function accepts(s,c){if(c==='pax'||c==='goods'||c==='rice')return s.t.length>0;return s.ids.some(k=>(KIND[S.inds[k].k].in||[]).includes(c))}
 function supplies(s){const a=new Set;if(s.t.length)a.add('pax');s.ids.forEach(k=>a.add(KIND[S.inds[k].k].out));return [...a]}
 const wants=c=>Object.keys(CARGO).filter(k=>accepts(c,k));
-function lineErr(ids){if(ids.length<2)return 'Pick at least two stops.';const s=ids.map(stop);for(let i=0;i<s.length;i++){const a=s[i],b=s[(i+1)%s.length];if(!route(a.m,a.i,b.i))return a.n+' and '+b.n+' are not connected.'}return ''}
+function lineErr(ids){if(new Set(ids).size<2)return 'Pick at least two different stops.';const s=ids.map(stop);if(s.length>2&&s.some((a,i)=>a===s[(i+1)%s.length]))return 'The same stop comes twice in a row. Remove one.';for(let i=0;i<s.length;i++){const a=s[i],b=s[(i+1)%s.length];if(!route(a.m,a.i,b.i))return a.n+' and '+b.n+' are not connected.'}return ''}
 function addLine(ids){const s=ids.map(stop),l={id:S.id++,m:s[0].m,s:ids,n:s[0].n+' – '+s[s.length-1].n,full:false,inc:0,run:0,ly:0};S.lines.push(l);return l}
-function addVeh(t,l){const v={id:S.id++,t,l:l.id,to:0,d:0,st:'load',wait:1,c:[],inc:0,from:0};S.vehs.push(v);return v}
+function addVeh(t,l){const v={id:S.id++,t,l:l.id,to:0,d:0,st:'load',wait:1,c:[],inc:0,from:l.s.length-1};S.vehs.push(v);return v}
 const dests=(l,k,c)=>{const n=l.s.length,a=stop(l.s[k]),o=[];for(let j=1;j<n;j++){const q=(k+j)%n,b=stop(l.s[q]);if(b.id===a.id||!accepts(b,c))continue;if(c==='pax'&&!b.t.some(t=>!a.t.includes(t)))continue;if(!o.includes(b.id))o.push(b.id)}return o};
 const fits=(t,c)=>c==='pax'?VT[t].pax:VT[t].f;
 const load=(v,p)=>v.c.reduce((a,x)=>a+((x.c==='pax')===p?x.q:0),0);
@@ -237,8 +237,8 @@ function take(v,l){const s=stop(l.s[v.to]);s.last=S.day;if(!s.q.length)return;ne
 function targets(ss,c,own){const k=cls(c),m=new Map;for(const t of S.stops){if(!accepts(t,c))continue;const gs=c==='pax'||c==='rice'||c==='goods'?t.t.map(i=>'t'+i):t.ids.filter(i=>(KIND[S.inds[i].k].in||[]).includes(c)).map(i=>'i'+i);for(const g of gs){if(g===own)continue;for(const s of ss){if(s===t)continue;const nx=NX[k].get(t.id)?.get(s.id);if(!nx||nx.l===0&&nx.h===t.id)continue;if(!m.has(g)||nx.c<m.get(g).c)m.set(g,{g,s,t,c:nx.c})}}}return [...m.values()]}
 function moveVeh(v,dt){const l=line(v.l);if(!l)return;const s=stop(l.s[v.to]),T=VT[v.t];
  if(v.st==='load'){take(v,l);v.wait-=dt;const ld=Math.max(T.pax?load(v,true)/T.pax:0,T.f?load(v,false)/T.f:0);
-  if(v.wait<=0&&(!l.full||ld>=.7||v.wait<-40)){v.from=v.to;v.to=(v.to+1)%l.s.length;v.d=0;v.st='go';v.lim=0;v.wt=0;v.ti=s.i;v.nv=netV}return}
- const a=stop(l.s[v.from]),p=a&&route(l.m,a.i,s.i);if(!p){if(v.st!=='stuck'){v.st='stuck';say(T.n+' on '+l.n+' cannot reach '+s.n+'.')}return}v.st='go';settle(v,p);
+  if(v.wait<=0&&(!l.full||ld>=.7||v.wait<-40)){v.from=v.to;v.to=(v.to+1)%l.s.length;v.d=0;v.st='go';v.lim=0;v.wt=0;v.o=null;v.ti=s.i;v.nv=netV;if(window.depart)depart(v,s)}return}
+ const a0=startOf(v,l),p=a0!=null&&route(l.m,a0,s.i);if(!p){if(v.st!=='stuck'){v.st='stuck';say(T.n+' on '+l.n+' cannot reach '+s.n+'.')}return}v.st='go';settle(v,p);
  let sp=T.v;if(S.ev&&S.ev.k==='flood'){const [x,y]=at(p,v.d),t=S.towns[S.ev.t];if(Math.hypot(x-t.x,y-t.y)<8)sp*=.35}
  if(S.ev&&S.ev.k==='strike'&&T.m==='rail')sp*=.3;if(S.ev&&S.ev.k==='raid'&&T.m==='water'){const [x,y]=at(p,v.d);if(Math.hypot(x-8,y-7)<14)sp*=.25}
  if(T.m==='rail'){clearAhead(v,p);const mx=p.cum[v.lim],was=v.d;v.d=Math.min(mx,v.d+sp*dt);if(v.d-was<1e-9&&v.lim<p.t.length-1){v.wt=(v.wt||0)+dt;if(v.wt>12&&!S.hint){S.hint=1;say('A train on '+l.n+' is waiting for clear track. Use Double track so trains can pass.')}}}else v.d+=sp*dt;
@@ -250,6 +250,18 @@ const LEVEL={easy:{n:'Easy',pay:.65,up:1,way:0,inf:0,bonus:1},normal:{n:'Normal'
 const lv=()=>LEVEL[S.diff]||LEVEL.normal,rise=()=>1+lv().inf*S.day/365;
 const upkeep=t=>VT[t].r*lv().up*rise()*(S.st&&S.st.wage||1),price=t=>Math.round(VT[t].c*rise()/100)*100,bonus=g=>Math.round(g.r*lv().bonus/500)*500;
 let wayV=0,wayC=0;function wayCost(){if(wayV!==netV){wayV=netV;wayC=0;for(let i=0;i<N;i++)for(const [m,c] of [['rail',75],['road',14]])if(S[m][i])for(let d=0;d<8;d++)if(linked(m,i,d))wayC+=c*DL[d]/2*(ter[i]?6:1+Math.max(0,th[i]-.6))}return (wayC+S.stops.reduce((a,q)=>a+MODE[q.m].sc*.08,0))*lv().way*rise()}
+/* ---------- Changing a line that is already running ----------
+Vehicles keep going from where they are: v.o is the tile a vehicle sets off from when that is not one of its stops. */
+const startOf=(v,l)=>{if(v.o!=null)return v.o;const a=stop(l.s[v.from]);return a?a.i:null};
+function editLine(l,ids){const old=l.s,n=ids.length;for(const v of S.vehs){if(v.l!==l.id)continue;const a=old[v.from],b=old[v.to];
+  if(v.st==='load'&&ids.includes(b)){v.to=ids.indexOf(b);v.from=(v.to-1+n)%n}
+  else{const k=v.o==null&&v.st!=='load'?ids.findIndex((x,i)=>x===a&&ids[(i+1)%n]===b):-1;
+   if(k>=0){v.from=k;v.to=(k+1)%n}
+   else{const at0=v.st==='load'?stop(b).i:v.ti??startOf(v,l),want=[];for(let i=0;i<old.length;i++){const q=ids.indexOf(old[(v.to+i)%old.length]);if(q>=0&&!want.includes(q))want.push(q)}for(let i=0;i<n;i++)if(!want.includes(i))want.push(i);
+    const q=want.find(i=>route(l.m,at0,stop(ids[i]).i));v.to=q??0;v.from=(v.to-1+n)%n;v.d=0;v.wt=0;
+    if(q==null){v.o=null;v.st='load';v.wait=1;v.lim=0}else{v.o=at0;v.ti=at0;v.st='go';v.nv=netV;if(l.m==='rail')v.lim=nextWait(route(l.m,at0,stop(ids[q]).i),0)}}}
+  for(const x of v.c)if(!ids.includes(x.h))x.h=ids.includes(x.to)?x.to:ids[v.to]}
+ l.s=ids;l.n=stop(ids[0]).n+' – '+stop(ids[n-1]).n;rtKey=''}
 /* ---------- Time ---------- */
 const DAY=864e5,T0=Date.UTC(1900,0,1),dt8=d=>new Date(T0+Math.floor(d)*DAY),year=()=>dt8(S.day).getUTCFullYear();
 const RAYA0=32,LY=354.37; // Hari Raya fell around 2 February 1900 and moves with the lunar year
@@ -275,7 +287,7 @@ function monthly(d){const m=d.getUTCMonth();
   const nv=Object.values(VT).filter(v=>v.y===d.getUTCFullYear()&&v.y>1900);if(nv.length)say('New vehicle on sale: '+nv.map(v=>v.n).join(' and ')+'.')}
  if(S.money<0){S.bad++;if(S.bad>=6&&S.loan>=300000){speed=0;if(window.broke)broke()}else say('Your account is overdrawn. Borrow in Finance or sell vehicles.')}else S.bad=0;
  save()}
-function checkGoals(){GOALS.forEach((g,i)=>{if(S.goals[i])return;const [a,b]=g.f();if(a>=b){S.goals[i]=1;S.money+=bonus(g);say('Goal complete: '+g.t+'. Bonus '+$m(bonus(g))+'.')}})}
+function checkGoals(){GOALS.forEach((g,i)=>{if(S.goals[i])return;const [a,b]=g.f();if(a>=b){S.goals[i]=1;S.money+=bonus(g);if(window.cheer)cheer();say('Goal complete: '+g.t+'. Bonus '+$m(bonus(g))+'.')}})}
 function advance(days){while(days>0){const dt=Math.min(.2,days);days-=dt;const a=S.day|0;S.day+=dt;holdAll();const q=S.vehs.some(v=>v.wt>0)?[...S.vehs].sort((a,b)=>(b.wt||0)-(a.wt||0)):S.vehs;for(const v of q)moveVeh(v,dt);if((S.day|0)>a){daily();checkGoals()}}}
 const $m=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString('en');
 const KEY='perak-tycoon-1',dump=()=>JSON.stringify(S);
@@ -549,7 +561,7 @@ function drawVehs(dt){cull();for(const k of VL)G[k].count=0;const emit=(pq+=dt)>
   for(let j=0,n=Math.min(9,Math.ceil(pn/14));j<n;j++){const [x,y]=at2(off+hash(j,s.i)*.05,-.42+j*.1);put(G.man,x,g,y,1,.9+hash(s.i,j)*.25,1,j*2,0,[0xf0ead8,0xb5433a,0x3d6f8c,0x4f8a55,0xd9a93a,0x8a4f7c][(hash(j+2,s.i)*6)|0])}
   for(let j=0,n=Math.min(8,Math.ceil(fr/25));j<n;j++){const [x,y]=at2(-(s.m==='rail'?.34:.3),-.36+(j%4)*.14);put(G.crate,x,g+(j>3?.1:0),y,1,1,1,a+j)}}
  for(let i=0;i<N;i++)if(S.sig[i]){const d=S.sig[i]-1,j=I(X(i)+D[d][0],Y(i)+D[d][1]),g=Math.max(.06,th[i]);put(G.glow,X(i)+.5+D[d][1]/DL[d]*.36,g+.68,Y(i)+.5-D[d][0]/DL[d]*.36,.14,.18,.14,0,0,own.has(j)?0xff2a1a:0x25e05a)}
- for(const v of S.vehs){const l=line(v.l);if(!l)continue;let p,d;const a=stop(l.s[v.from]),b=stop(l.s[v.to]);if(v.st==='load'){p=a&&a!==b&&route(l.m,a.i,b.i);d=p?p.len:0;if(!p){p={t:[b.i,b.i],cum:[0,0],len:0};d=0}}else{p=a&&route(l.m,a.i,b.i);d=v.d;if(!p)continue}
+ for(const v of S.vehs){const l=line(v.l);if(!l)continue;let p,d;const a=stop(l.s[v.from]),b=stop(l.s[v.to]);if(v.st==='load'){p=a&&a!==b&&route(l.m,a.i,b.i);d=p?p.len:0;if(!p){p={t:[b.i,b.i],cum:[0,0],len:0};d=0}}else{const a0=startOf(v,l);p=a0!=null&&b&&route(l.m,a0,b.i);d=v.d;if(!p)continue}
   {const [x,y]=at(p,d);if(!inView(x,.5,y,5))continue}
   const T=VT[v.t],full=load(v,false)>0,sea=l.m==='water',hy=(x,y)=>sea?(ter[I(Math.min(W-1,x|0),Math.min(H-1,y|0))]===NAV?.13:-.03+Math.sin(performance.now()*.0015+v.id)*.008):Math.max(.08,ground(x,y))+(l.m==='rail'?.14:.07);
   const M=(k,back,s=1)=>{const [x,y,r]=at(p,d-back),e=.15,x2=x+Math.sin(r)*e,y2=y+Math.cos(r)*e,x1=x-Math.sin(r)*e,y1=y-Math.cos(r)*e,rx=sea?0:-Math.atan2(hy(x2,y2)-hy(x1,y1),2*e),h=(hy(x1,y1)+hy(x2,y2))/2,side=l.m==='road'?.08:0,ox=Math.cos(r)*side,oy=-Math.sin(r)*side;put(G[k],x+ox,h,y+oy,s,s,s,r,rx);return [x+ox,h,y+oy,r]};
@@ -564,7 +576,7 @@ let LB=[];
 function makeLabels(){labels.textContent='';LB=[];const add=(c,t,x,y,h,far)=>{const e=document.createElement('div');e.className='lb '+c;e.textContent=t;labels.append(e);LB.push({e,x,y,h,far})};
  S.towns.forEach(t=>add('t',t.n,t.x+.5,t.y+.5,1.5,200));S.inds.forEach(o=>add('i',o.n,o.x+1,o.y+1,1.2,34));S.stops.forEach(s=>add('s',s.n,X(s.i)+.5,Y(s.i)+.5,.7,20))}
 function placeLabels(){const w=view.clientWidth,h=view.clientHeight,v=V(0,0,0),boxes=[];for(const l of LB){let on=C.d<l.far;if(on){v.set(l.x,Math.max(0,ground(l.x,l.y))+l.h,l.y).project(cam);on=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;if(on){const x=(v.x+1)/2*w,y=(1-v.y)/2*h;l.w=l.w||l.e.offsetWidth;const b=[x-l.w/2,y-20,x+l.w/2,y];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))on=false;else{boxes.push(b);l.e.style.transform=`translate(${b[0]|0}px,${b[1]|0}px)`}}}l.e.style.visibility=on?'':'hidden'}}
-window.pop=(s,n)=>{if(speed>3||document.hidden)return;const v=V(X(s.i)+.5,1,Y(s.i)+.5).project(cam);if(v.z>1)return;const e=document.createElement('div');e.className='lb';e.style.cssText=`background:#1f6b3a;color:#fff;left:${(v.x+1)/2*view.clientWidth}px;top:${(1-v.y)/2*view.clientHeight-30}px`;e.textContent='+'+$m(n);labels.append(e);setTimeout(()=>e.remove(),1400)};
+window.pop=(s,n)=>{if(near1(X(s.i),Y(s.i))>.1)sfx('coin');if(speed>3||document.hidden)return;const v=V(X(s.i)+.5,1,Y(s.i)+.5).project(cam);if(v.z>1)return;const e=document.createElement('div');e.className='lb';e.style.cssText=`background:#1f6b3a;color:#fff;left:${(v.x+1)/2*view.clientWidth}px;top:${(1-v.y)/2*view.clientHeight-30}px`;e.textContent='+'+$m(n);labels.append(e);setTimeout(()=>e.remove(),1400)};
 /* ---------- Camera ---------- */
 function setCam(){C.d=Math.max(9,Math.min(135,C.d));scene.fog.near=Math.max(60,C.d*1.15);scene.fog.far=Math.max(150,C.d*2.7);C.x=Math.max(0,Math.min(W,C.x));C.y=Math.max(0,Math.min(H,C.y));const c=Math.cos(C.p)*C.d,g=Math.max(0,ground(C.x,C.y));cam.position.set(C.x+Math.sin(C.a)*c,g+Math.sin(C.p)*C.d,C.y+Math.cos(C.a)*c);cam.lookAt(C.x,g,C.y);cam.updateMatrixWorld();if(hi){const r=Math.max(9,Math.min(46,C.d*.75)),q=sun.shadow.camera,k=r/1024*2,tx=Math.round(C.x/k)*k,tz=Math.round(C.y/k)*k;sun.target.position.set(tx,0,tz);sun.position.set(tx-26,38,tz-16);if(q.right!==r){q.left=-r;q.right=r;q.top=r;q.bottom=-r;q.near=1;q.far=110;q.updateProjectionMatrix()}}}
 function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -608,6 +620,7 @@ function tap(i){if(i<0)return;
 const COMP=['east','south-east','south','south-west','west','north-west','north','north-east'];
 function sigAsk(){const p=pend,e=ends(p.i);frame(p.i,0);if(p.to)preview([p.i,I(X(p.i)+D[p.to-1][0],Y(p.i)+D[p.to-1][1])]);else preview();ask((p.to?`One-way signal. Trains may only go <b>${COMP[p.to-1]}</b>.${p.cost?' Costs $150.':''}`:'<b>Remove this signal?</b>')+'<br>The other direction needs its own track.',p.cost<=S.money,p.to?'Place':'Remove');const b=document.createElement('button');b.textContent=p.to?(S.sig[p.i]?'Remove instead':'Turn around'):'Turn around instead';b.onclick=()=>{const c=S.sig[p.i];p.to=c?(p.to?0:(c-1===e[0]?e[1]:e[0])+1):(p.to-1===e[0]?e[1]:e[0])+1;sigAsk()};el('ask').querySelector('.acts').append(b)}
 function confirmBuild(){const p=pend;if(!p||p.cost>S.money)return;
+ sfx(p.k==='dem'?'remove':'build');
  if(p.k==='dbl'||p.k==='sig'){const old=S.rail.slice(),sig=S.sig.slice(),had=linesOk();if(p.k==='dbl'){apply('rail',p.path);p.old.forEach(i=>S.sig[i]=0);p.sigs.forEach(([i,d])=>S.sig[i]=d)}else S.sig[p.i]=p.to;netV++;paths.clear();
   if(had&&!linesOk()){S.rail=old;S.sig=sig;netV++;paths.clear();dirty=true;toast('That would leave a line with no way back. Use Double track first.');cancelPend();return}
   spend(p.cost,'build');undo={m:'rail',old,sig,cost:p.cost};dirty=true;anchor=null;pend=null;preview();frame(null);ask(p.k==='dbl'?'Second track built. Tap another stretch, or stop.':'Done. Tap another tile, or stop.',0);hov=-1;tools();save();return}
@@ -615,7 +628,7 @@ function confirmBuild(){const p=pend;if(!p||p.cost>S.money)return;
  else if(p.k==='stop'){const s=addStop(p.m,p.i);spend(p.cost,'build');undo=null;pend=null;frame(null);ask(`${s.n} built. Tap to place another, or open Lines to connect your stops.`,0)}
  else{spend(100,'build');undo=null;const s=stopAt.get(p.i);if(s)dropStop(s);else for(const m of ['road','rail'])for(let d=0;d<8;d++)if(linked(m,p.i,d)){const j=I(X(p.i)+D[d][0],Y(p.i)+D[d][1]);S[m][j]&=~(1<<(d+4)%8);S[m][p.i]&=~(1<<d)}derive();cancelPend()}
  hov=-1;tools();save()}
-function dropStop(s){S.stops=S.stops.filter(q=>q!==s);for(const l of [...S.lines]){if(!l.s.includes(s.id))continue;l.s=l.s.filter(k=>k!==s.id);if(new Set(l.s).size<2)dropLine(l);else S.vehs.filter(v=>v.l===l.id).forEach(v=>{v.to=v.from=0;v.st='load';v.wait=1;v.c=[]})}for(const v of S.vehs)v.c=v.c.filter(x=>x.to!==s.id&&x.h!==s.id);for(const q of S.stops)q.q=q.q.filter(x=>x.to!==s.id)}
+function dropStop(s){for(const l of [...S.lines]){if(!l.s.includes(s.id))continue;const ids=l.s.filter((k,i,a)=>k!==s.id).filter((k,i,a)=>k!==a[i-1]);if(new Set(ids).size<2)dropLine(l);else editLine(l,ids)}S.stops=S.stops.filter(q=>q!==s);for(const v of S.vehs)v.c=v.c.filter(x=>x.to!==s.id&&x.h!==s.id);for(const q of S.stops)q.q=q.q.filter(x=>x.to!==s.id)}
 const worth=v=>VT[v.t].c*.6;
 function sell(v){S.money+=worth(v);S.vehs=S.vehs.filter(q=>q!==v)}
 function dropLine(l){S.vehs.filter(v=>v.l===l.id).forEach(sell);S.lines=S.lines.filter(q=>q!==l)}
@@ -629,42 +642,86 @@ const amt=(c,q)=>`${Math.round(q).toLocaleString('en')}${CARGO[c][1]?' '+CARGO[c
 const ACT={};window.act=(k,a)=>{ACT[k](a);render();save()};
 const btn=(k,a,t,c='',dis)=>`<button class="${c}" data-k="${k}" data-a="${a}" ${dis?'disabled':''}>${t}</button>`;
 el('pb').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b&&!b.disabled)act(b.dataset.k,b.dataset.a)});
-function addPick(id){const s=stop(id);if(pick.length&&stop(pick[0]).m!==s.m){toast('All stops on a line must be the same type.');return}if(pick[pick.length-1]===id)return;pick.push(id);render()}
+function addPick(id){const s=stop(id),ed=edit&&line(edit);if(ed?ed.m!==s.m:pick.length&&stop(pick[0]).m!==s.m){toast('All stops on a line must be the same type.');return}if(pick[pick.length-1]===id)return;pick.push(id);render()}
 const go=(x,y,d)=>{C.x=x;C.y=y;if(d)C.d=Math.min(C.d,d)};
 Object.assign(ACT,{
- new:()=>{openPanel('new')},pick:a=>addPick(+a),unpick:()=>pick.pop(),
- make:()=>{const e=lineErr(pick);if(e){toast(e);return}const l=addLine([...pick]);pick=[];openPanel('line',l.id)},
+ new:()=>{edit=null;pick=[];openPanel('new')},edit:()=>{edit=+sel;pick=[...line(edit).s];openPanel('new')},pick:a=>addPick(+a),unpick:a=>pick.splice(+a,1),
+ up:a=>{a=+a;[pick[a-1],pick[a]]=[pick[a],pick[a-1]]},down:a=>{a=+a;[pick[a+1],pick[a]]=[pick[a],pick[a+1]]},
+ make:()=>{const e=lineErr(pick);if(e){toast(e);return}const ed=edit&&line(edit);if(ed){editLine(ed,[...pick]);edit=null;pick=[];sfx('build');toast('Line changed. Vehicles carry on from where they are.');openPanel('line',ed.id);return}const l=addLine([...pick]);pick=[];openPanel('line',l.id)},
  line:a=>openPanel('line',+a),lines:()=>openPanel('lines'),
  buy:a=>{const l=line(sel);if(S.money<price(a)){toast('You cannot afford this.');return}spend(price(a),'build');addVeh(a,l)},
  sell:a=>{const v=S.vehs.find(v=>v.id==a);if(v)sell(v)},full:()=>{const l=line(sel);l.full=!l.full},
  close:()=>{const l=line(sel);if(sure!==sel){sure=sel;toast('Press again to close this line and sell its vehicles.');setTimeout(()=>{sure=null},4000);return}sure=null;dropLine(l);openPanel('lines')},
- find:a=>{const v=S.vehs.find(v=>v.id==a),l=line(v.l),p=route(l.m,stop(l.s[v.from]).i,stop(l.s[v.to]).i);if(p){const q=at(p,v.st==='load'?p.len:v.d);go(q[0],q[1],16)}},
+ find:a=>{const v=S.vehs.find(v=>v.id==a),l=line(v.l),b=stop(l.s[v.to]),p=v.st!=='load'&&route(l.m,startOf(v,l),b.i);if(p){const q=at(p,v.d);go(q[0],q[1],16)}else go(X(b.i)+.5,Y(b.i)+.5,16)},
  borrow:()=>{S.loan+=25000;S.money+=25000},repay:()=>{const n=Math.min(25000,S.loan);S.loan-=n;S.money-=n},
  diff:a=>{S.diff=a},
+ snd:()=>toggleSound(),
  night:()=>{dayOn=!dayOn;try{localStorage.setItem('perak-night',dayOn?'1':'0')}catch(e){}},
  gfx:()=>{hi=!hi;slow=0;try{localStorage.setItem('perak-gfx',hi?'high':'low')}catch(e){}quality();size()},
  reset:()=>{if(sure!=='r'){sure='r';toast('Press again to erase this company and start over.');setTimeout(()=>{sure=null},4000);return}sure=null;newGame();initStory();setSpeed(1);C.x=30;C.y=41;openPanel('help')}});
-let sure=null;
+let sure=null,edit=null;
 const P={
  help:()=>`<h2>How to play</h2><p>It is 1900. You own the railway from Taiping to Port Weld and one train. Build it into a network across Penang, Perak and Selangor.</p>
  <h3>To open a new route</h3><div class="row"><span><b>Build the way.</b> Choose Railway or Road, tap the start, tap the end, then Build.</span></div><div class="row"><span><b>Add a stop at each end.</b> Each one serves everything within ${R} tiles.</span></div><div class="row"><span><b>Make a line.</b> Open Lines, press New line, and pick the stops in order.</span></div><div class="row"><span><b>Buy vehicles</b> for the line. They load, travel and earn by themselves.</span></div>
  <h3>When you have more than one train</h3><p>On single track, one train waits at the station until the other has passed. Use <b>Double track</b> between two stations, or on part of the way, so trains can pass. Signals show red when the track ahead is taken.</p>
  <h3>Changing lines</h3><p>Passengers and cargo change by themselves where two lines share a stop, or where two stops are within ${R} tiles of each other. Put a jetty near a station and people ride the train, then the ferry. You are paid for the whole trip when they arrive.</p>
  <h3>What earns money</h3><p>Tin ore goes to docks or the smelter. Refined tin and rubber go to docks. Rice and imported goods go to towns. Passengers go between towns. Longer trips pay more.</p>
- <h3>Moving around</h3><p>Drag to move, scroll or pinch to zoom, right-drag or twist to turn. Space pauses.</p><p>A good first step: extend the railway from Taiping to Kuala Kangsar.</p><div class="acts">${btn('gfx',0,hi?'Graphics: Full':'Graphics: Simple')}${btn('night',0,dayOn?'Day and night: on':'Day and night: off')}${btn('reset',0,'New game')}</div><small>The game saves itself in this browser. Town sizes and prices are made up for play.</small>`,
+ <h3>Moving around</h3><p>Drag to move, scroll or pinch to zoom, right-drag or twist to turn. Space pauses.</p><p>A good first step: extend the railway from Taiping to Kuala Kangsar.</p><div class="acts">${btn('gfx',0,hi?'Graphics: Full':'Graphics: Simple')}${btn('night',0,dayOn?'Day and night: on':'Day and night: off')}${btn('snd',0,sndOn?'Sound: on':'Sound: off')}${btn('reset',0,'New game')}</div><small>The game saves itself in this browser. Town sizes and prices are made up for play.</small>`,
  goals:()=>`<h2>Goals</h2>`+GOALS.map((g,i)=>{const [a,b]=g.f();return `<div class="row"><span><b>${g.t}</b><small>${g.d}</small>${S.goals[i]?'<span class="done">Done</span>':`<small>${Math.floor(Math.max(0,a)).toLocaleString('en')} of ${b.toLocaleString('en')}. Bonus ${$m(bonus(g))}</small>`}</span></div>`}).join(''),
  lines:()=>`<h2>Lines</h2>${btn('new',0,'New line','go')}`+(S.lines.map(l=>{const n=S.vehs.filter(v=>v.l===l.id).length,p=l.inc-l.run;return `<div class="row"><span><b>${l.n}</b><small>${MODE[l.m].stop.replace('stop','line').replace('Railway station','Railway').replace('Jetty','Ship')}, ${n} vehicle${n===1?'':'s'}. This year <span class="${p<0?'neg2':'done'}">${$m(p)}</span></small></span>${btn('line',l.id,'Open')}</div>`}).join('')||'<p>No lines yet.</p>'),
- new:()=>{const m=pick.length?stop(pick[0]).m:null,e=pick.length>1?lineErr(pick):'';return `<h2>New line</h2><p>${pick.length?pick.map(k=>stop(k).n).join(' → '):'Pick stops in the order vehicles should visit them. Tap them here or on the map.'}</p>${e?`<p class="neg2">${e}</p>`:''}<div class="acts">${btn('make',0,'Create line','go',pick.length<2||!!e)}${btn('unpick',0,'Undo last','',!pick.length)}</div>`+(S.stops.filter(s=>!m||s.m===m).map(s=>`<div class="row"><span><b>${s.n}</b><small>${MODE[s.m].stop}</small></span>${btn('pick',s.id,'Add')}</div>`).join('')||'<p>Build some stops first.</p>')},
+ new:()=>{const ed=edit&&line(edit),m=ed?ed.m:pick.length?stop(pick[0]).m:null,e=pick.length>1?lineErr(pick):'',same=ed&&pick.join()===ed.s.join();return `<h2>${ed?'Change line':'New line'}</h2><p>${pick.length?'Vehicles visit these stops from top to bottom, then start again.':'Add stops in the order vehicles should visit them. Tap them here or on the map.'}</p>`+pick.map((k,i)=>`<div class="row"><span><b>${i+1}. ${stop(k).n}</b></span><span style="display:flex;gap:6px"><button data-k="up" data-a="${i}" aria-label="Move ${stop(k).n} up" ${i?'':'disabled'}>↑</button><button data-k="down" data-a="${i}" aria-label="Move ${stop(k).n} down" ${i<pick.length-1?'':'disabled'}>↓</button><button data-k="unpick" data-a="${i}" aria-label="Take ${stop(k).n} off the line">✕</button></span></div>`).join('')+`${e?`<p class="neg2">${e}</p>`:''}<div class="acts">${btn('make',0,ed?'Save changes':'Create line','go',pick.length<2||!!e||same)}${ed?btn('line',ed.id,'Cancel'):''}</div><h3>Add a stop</h3>`+(S.stops.filter(s=>!m||s.m===m).map(s=>`<div class="row"><span><b>${s.n}</b><small>${MODE[s.m].stop}</small></span>${btn('pick',s.id,'Add')}</div>`).join('')||'<p>Build some stops first.</p>')},
  line:()=>{const l=line(sel);if(!l){openPanel('lines');return ''}const cn=S.lines.filter(o=>o!==l&&o.s.some(a=>l.s.some(b=>a===b||walkable(stop(a),stop(b)))));const vs=S.vehs.filter(v=>v.l===l.id),p=l.inc-l.run,cs=new Set;l.s.forEach((id,k)=>supplies(stop(id)).forEach(c=>{if(dests(l,k,c).length)cs.add(c)}));
   return `<h2>${l.n}</h2><small>${l.s.map(k=>stop(k).n).join(' → ')}</small><p>This year <b class="${p<0?'neg2':'done'}">${$m(p)}</b>${l.ly?`, last year ${$m(l.ly)}`:''}</p><p>${cs.size?'Cargo on this line: '+[...cs].map(c=>CARGO[c][0].toLowerCase()).join(', ')+'.':cn.length?'This line has no direct cargo. It carries what changes from other lines.':'<span class="neg2">No cargo can travel on this line. One stop must supply something that another accepts.</span>'}</p>${cn.length?`<p>People and cargo can change to: ${cn.map(o=>o.n).join(', ')}.</p>`:''}
   <h3>Buy a vehicle</h3>`+Object.entries(VT).filter(([k,T])=>T.m===l.m&&T.y<=year()).map(([k,T])=>`<div class="row"><span><b>${T.n}</b><small>${[T.pax?T.pax+' passengers':'',T.f?T.f+' t freight':''].filter(Boolean).join(', ')}. Upkeep ${$m(upkeep(k))} a year</small></span>${btn('buy',k,$m(price(k)),'',S.money<price(k))}</div>`).join('')+
   (vs.some(v=>v.wt>8)?'<p class="neg2">Trains on this line are held up. Add a second track with Double track.</p>':'')+`<h3>Vehicles</h3>`+(vs.map(v=>`<div class="row"><span><b>${VT[v.t].n}</b><small>${v.st==='load'?'Loading at '+stop(l.s[v.to]).n:v.st==='stuck'?'Stuck. The way is broken':v.wt>1?'Waiting for clear track to '+stop(l.s[v.to]).n:'To '+stop(l.s[v.to]).n}. ${v.c.length?Object.entries(v.c.reduce((a,x)=>(a[x.c]=(a[x.c]||0)+x.q,a),{})).map(([c,q])=>amt(c,q)).join(', '):'Empty'}</small></span><span style="display:flex;gap:6px">${btn('find',v.id,'Find')}${btn('sell',v.id,'Sell')}</span></div>`).join('')||'<p>None yet. Buy one above to start the line.</p>')+
-  `<div class="acts">${btn('full',0,l.full?'Waiting for 70% load: on':'Wait for 70% load: off',l.full?'on':'')}${btn('lines',0,'All lines')}${btn('close',0,'Close line')}</div>`},
+  `<div class="acts">${btn('edit',0,'Change stops')}${btn('full',0,l.full?'Waiting for 70% load: on':'Wait for 70% load: off',l.full?'on':'')}${btn('lines',0,'All lines')}${btn('close',0,'Close line')}</div>`},
  stop:()=>{const s=stop(sel);if(!s){openPanel(null);return ''}const w=s.q.filter(e=>e.q>=1).sort((a,b)=>b.q-a.q),tw=S.stops.filter(b=>walkable(s,b));return `<h2>${s.n}</h2><small>${MODE[s.m].stop}</small><p>${coverText(s.i)}</p><h3>Waiting here</h3>${w.slice(0,12).map(e=>{const nx=NX[cls(e.c)].get(e.to)?.get(s.id),t=e.g[0]==='t'?S.towns[+e.g.slice(1)].n:S.inds[+e.g.slice(1)].n,h=nx&&nx.h!==e.to&&stop(nx.h);return `<div class="row"><span><b>${amt(e.c,e.q)}</b><small>To ${t}${h?', changing at '+h.n:''}</small></span></div>`}).join('')||'<p>Nothing. Cargo shows up once a line with the right vehicle can take it somewhere.</p>'}${tw.length?`<h3>Change here to</h3>`+tw.map(b=>`<div class="row"><span><b>${b.n}</b><small>${MODE[b.m].stop}, a short walk away</small></span></div>`).join(''):''}<h3>Lines</h3>${S.lines.filter(l=>l.s.includes(s.id)).map(l=>`<div class="row"><b>${l.n}</b>${btn('line',l.id,'Open')}</div>`).join('')||'<p>None.</p>'}`},
  town:()=>{const t=S.towns[sel];return `<h2>${t.n}</h2><p><b>${Math.round(t.pop).toLocaleString('en')}</b> people, growing ${(t.pg*100).toFixed(1)}% a month.</p><p>Accepts passengers, rice and imported goods. Deliver them and the town grows faster.</p>`},
  ind:()=>{const o=S.inds[sel],k=KIND[o.k];return `<h2>${o.n}</h2>${k.in?`<p>Accepts ${k.in.map(c=>CARGO[c][0].toLowerCase()).join(', ')}.</p>`:''}<p>Supplies ${CARGO[k.out][0].toLowerCase()}.</p><p>Last month: ${Math.round(o.lm[0])} t made, ${Math.round(o.lm[1])} t carried away.</p>${o.k==='smelter'?'<p>Every 10 t of ore becomes 6 t of refined tin.</p>':o.k==='docks'?'<p>The more you export here, the more imported goods arrive.</p>':'<p>Carry away more than half each month and output rises.</p>'}`},
  fin:()=>{const y=S.yr,inc=Object.values(y.inc).reduce((a,b)=>a+b,0),r=(n,v)=>`<div class="row"><span>${n}</span><b class="${v<0?'neg2':''}">${$m(v)}</b></div>`;return `<h2>Finance</h2><div class="acts">${Object.entries(LEVEL).map(([k,v])=>btn('diff',k,v.n,v===lv()?'on':'')).join('')}</div><small>${{easy:'Good fares, and track costs nothing to keep.',normal:'Lower fares. Track needs upkeep, and costs rise 3% a year.',hard:'Thin fares, costly upkeep. Every line has to earn its place.'}[S.diff]||'Lower fares. Track needs upkeep, and costs rise 3% a year.'} You can change this at any time.</small><h3>This year so far</h3>${Object.entries(y.inc).filter(([c,v])=>v>0).map(([c,v])=>r(CARGO[c][0],v)).join('')}${r('Vehicles, wages and shares',-(y.run-(y.way||0)))}${r('Track, roads and stops',-(y.way||0))}${r('Loan interest',-y.int)}${r('Operating profit',inc-y.run-y.int)}${r('Spent on building and vehicles',-y.build)}<h3>Bank loan</h3><p>You owe ${$m(S.loan)} of a $300,000 limit, at 6% a year.</p><div class="acts">${btn('borrow',0,'Borrow $25,000','',S.loan>=300000)}${btn('repay',0,'Repay $25,000','',!S.loan||S.money<Math.min(25000,S.loan))}</div>${S.hist.length?'<h3>Past years</h3>'+S.hist.map(h=>r(h.y,h.pr)).join(''):''}<h3>News</h3>${S.log.map(([d,m])=>`<div class="row"><span><small>${fmt(d)}</small>${m}</span></div>`).join('')||'<p>No news yet.</p>'}`},
  broke:()=>`<h2>The company is bankrupt</h2><p>The bank will not lend any more, and the account has been overdrawn for six months. You ran the company until ${fmt(S.day)}.</p><div class="acts">${btn('reset',0,'Start a new company','go')}</div>`};
+/* ---------- Sound ----------
+Everything is made in code with Web Audio, so there are no sound files. It starts on the first tap, as browsers require. */
+let AC=null,AO=null,sndOn=true,sndT=0,chuffT=0,birdT=3,whT=0,coinT=0,amb={sea:0,wood:0};try{sndOn=localStorage.getItem('perak-sound')!=='0'}catch(e){}
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+function startSound(){if(AC||!sndOn)return;const K=window.AudioContext||window.webkitAudioContext;if(!K)return;try{AC=new K}catch(e){return}
+ const n=AC.sampleRate*3,buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+ const out=AC.createGain(),cmp=AC.createDynamicsCompressor(),an=AC.createAnalyser();out.gain.value=.55;out.connect(cmp);cmp.connect(an);an.connect(AC.destination);AO={buf,out,an};
+ const loop=(type,f,q)=>{const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(out);s.start();return g};
+ AO.sea=loop('lowpass',520,.3);const sw=AC.createOscillator(),sg=AC.createGain(),seaV=AC.createGain();sw.frequency.value=.11;sg.gain.value=.4;AO.sea.disconnect();AO.sea.connect(seaV);seaV.gain.value=.6;sw.connect(sg);sg.connect(seaV.gain);seaV.connect(out);sw.start();
+ AO.wind=loop('bandpass',340,.5);
+ // Crickets: a high tone chopped quickly, then chopped again slowly
+ const c=AC.createOscillator(),a=AC.createGain(),m=AC.createOscillator(),mg=AC.createGain(),b=AC.createGain(),m2=AC.createOscillator(),mg2=AC.createGain();c.frequency.value=4300;a.gain.value=.5;m.type='square';m.frequency.value=31;mg.gain.value=.5;m.connect(mg);mg.connect(a.gain);b.gain.value=.5;m2.type='square';m2.frequency.value=1.7;mg2.gain.value=.5;m2.connect(mg2);mg2.connect(b.gain);AO.bug=AC.createGain();AO.bug.gain.value=0;c.connect(a);a.connect(b);b.connect(AO.bug);AO.bug.connect(out);c.start();m.start();m2.start()}
+function tone(f,t,len,vol,type='sine',f2){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.03,len*.2));g.gain.setValueAtTime(vol,t+len*.6);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(AO.out);o.start(t);o.stop(t+len+.02)}
+function puff(t,len,vol,f,q=.8){const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=AO.buf;b.type='bandpass';b.frequency.value=f;b.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(b);b.connect(g);g.connect(AO.out);s.start(t,Math.random()*2);s.stop(t+len+.02)}
+const live=()=>sndOn&&AC&&AC.state==='running'&&!document.hidden;
+// Louder when the camera is close to the thing making the noise
+const near1=(x,y)=>{const r=Math.hypot(x-C.x,y-C.y);return clamp(1-r/(7+C.d*.55))*clamp(1.25-C.d/75,.0,1)};
+window.depart=(v,s)=>{if(!live()||AC.currentTime<whT)return;const k=near1(X(s.i),Y(s.i));if(k<.06)return;const m=VT[v.t].m,t=AC.currentTime+.02;whT=t+2.2;
+ if(m==='rail'){for(const [a,l] of [[0,.28],[.36,.75]]){for(const f of [587,740,880])tone(f*.985,t+a,l,.05*k,'triangle',f);puff(t+a,l,.05*k,2600,.6)}}
+ else if(v.t==='steamer'){for(const f of [110,139])tone(f,t,1.5,.13*k,'sawtooth',f*.985)}
+ else if(v.t==='bus'||v.t==='lorry'){tone(392,t,.16,.06*k,'square',370);tone(392,t+.22,.2,.06*k,'square',370)}
+ else if(v.t==='gharry'||v.t==='cart'){for(let i=0;i<4;i++)tone(1900+i%2*240,t+i*.13,.16,.035*k)}
+ else tone(820,t,.5,.06*k,'triangle',800)};
+const sfx=k=>{if(!live())return;const t=AC.currentTime+.01;
+ if(k==='coin'){if(t<coinT)return;coinT=t+.14;tone(1320,t,.09,.05);tone(1760,t+.07,.22,.05)}
+ else if(k==='build'){for(const a of [0,.13,.26]){puff(t+a,.07,.4,1500,1.5);tone(210,t+a,.08,.16,'triangle',120)}}
+ else if(k==='remove'){puff(t,.35,.35,420,.6)}
+ else if(k==='letter'){puff(t,.16,.13,3800,.7);puff(t+.2,.2,.1,3000,.7);tone(988,t+.42,.9,.07);tone(1319,t+.42,.9,.035)}
+ else if(k==='goal'){[523,659,784,1047].forEach((f,i)=>tone(f,t+i*.13,.38,.08,'triangle'))}
+ else if(k==='bad'){tone(220,t,.3,.09,'triangle',180)}};
+function soundTick(dt){if(!live())return;const t=AC.currentTime;
+ if((sndT-=dt)<0){sndT=.5;let sea=0,wood=0;const r=Math.min(22,4+C.d*.45);for(let i=0;i<24;i++){const a=i*2.4,q=r*Math.sqrt(i/24),x=C.x+Math.cos(a)*q|0,y=C.y+Math.sin(a)*q|0;if(!inb(x,y)){if(x<12)sea++;continue}const j=I(x,y);if(ter[j]===SEA)sea++;else if(th[j]>.45)wood++}
+  const z=clamp(1.15-C.d/110,.25,1),set=(g,v)=>g.gain.setTargetAtTime(v,t,.8);amb={sea:sea/24,wood:wood/24};set(AO.sea,clamp(amb.sea*1.6)*.5*z);set(AO.wind,(.03+clamp(C.d/120)*.09));set(AO.bug,nightF*(1-amb.sea)*.035*z)}
+ if((birdT-=dt)<0){birdT=1.6+Math.random()*4.5;if(nightF<.3&&C.d<60&&Math.random()<.25+amb.wood){const f=1800+Math.random()*1700,n=2+Math.random()*4|0,v=.022+.02*amb.wood;for(let i=0;i<n;i++)tone(f*(1+Math.random()*.1),t+i*.14,.1,v,'sine',f*(1.25-Math.random()*.45))}}
+ // Exhaust beats from the nearest working train
+ if(speed>0&&(chuffT-=dt)<0){let k=0,sp=1;for(const v of S.vehs)if(v.st==='go'&&!(v.wt>0)&&VT[v.t].m==='rail'&&v.ti!=null){const q=near1(X(v.ti),Y(v.ti));if(q>k){k=q;sp=VT[v.t].v}}if(k>.05){chuffT=.34/Math.sqrt(sp*Math.min(3,Math.sqrt(speed)));puff(t,.16,.26*k,520+Math.random()*140,.9);puff(t,.05,.07*k,2400)}else chuffT=.3}}
+const ICON=()=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block;margin:auto"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>${sndOn?'<path d="M15 9q3 3 0 6M17.5 6.5q6 5.5 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>':'<path d="M15.5 9l6 6M21.5 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+function showSound(){const b=el('zs');b.innerHTML=ICON();b.setAttribute('aria-label',sndOn?'Turn sound off':'Turn sound on')}
+function toggleSound(){sndOn=!sndOn;try{localStorage.setItem('perak-sound',sndOn?'1':'0')}catch(e){}if(sndOn){startSound();AC&&AC.resume()}else if(AC)AC.suspend();showSound()}
+el('zs').onclick=toggleSound;showSound();
+const wake=()=>{startSound();if(AC&&sndOn&&AC.state!=='running')AC.resume()};addEventListener('pointerup',wake,true);addEventListener('keydown',wake,true);
+document.addEventListener('visibilitychange',()=>{if(AC)document.hidden||!sndOn?AC.suspend():AC.resume()});
 /* ---------- Story screens ---------- */
 let lang=0;try{const q=localStorage.getItem('perak-lang');lang=q?+q:/^ms/i.test(navigator.language)?1:0}catch(e){}
 const L=a=>Array.isArray(a)?a[lang]:a,TX=(en,ms)=>lang?ms:en;
@@ -676,7 +733,7 @@ let lt=null,back=1;
 function sheet(h){const d=el('letter');d.hidden=false;el('lc').innerHTML=h;el('lc').scrollTop=0;const b=el('lc').querySelector('h2');b&&b.focus({preventScroll:true})}
 const head=(e)=>{const w=WHO[e.who];return `<div class="lh">${face(e.who)}<div><b>${w.n}</b><small>${L(w.j)}</small></div><button id="lg">${lang?'English':'Bahasa Melayu'}</button></div>`};
 const bindLang=f=>el('lg').onclick=()=>{lang=1-lang;try{localStorage.setItem('perak-lang',lang)}catch(e){}f()};
-window.letter=()=>{const e=tale(S.st.cur);if(!e||lt===e.id)return;lt=e.id;if(speed)back=speed;setSpeed(0);if(tool)setTool(null);
+window.letter=()=>{const e=tale(S.st.cur);if(!e||lt===e.id)return;lt=e.id;sfx('letter');if(speed)back=speed;setSpeed(0);if(tool)setTool(null);
  const draw=()=>{sheet(`${head(e)}<h2 tabindex="-1">${L(e.ti)}</h2>${para(L(e.tx))}<div class="chs">${e.ch.map((c,i)=>{const nd=c.need&&c.need(),poor=c.$<0&&S.money<-c.$;return `<button data-c="${i}" ${nd||poor?'disabled':''}>${L(c.a)}${c.$?`<small>${c.$>0?TX('You receive ','Tuan terima ')+$m(c.$):TX('Costs ','Kos ')+$m(-c.$)+(poor?TX('. Not enough money','. Duit tidak cukup'):'')}</small>`:''}${c.task?`<small>${L(TASK[c.task].t)}, ${TX('within','dalam masa')} ${TASK[c.task].days} ${TX('days','hari')}</small>`:''}${nd?`<small>${L(nd)}</small>`:''}</button>`}).join('')}</div>${e.hi?`<p class="hi"><b>${TX('True history.','Sejarah sebenar.')}</b> ${L(e.hi)}</p>`:''}`);bindLang(draw);
   el('lc').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const r=answer(+b.dataset.c);if(r){save();r.e.id==='end'?finale(r):reply(r)}})};draw()};
 function shut(){el('letter').hidden=true;lt=null;el('lc').innerHTML='';setSpeed(back||1);render();tools()}
@@ -692,7 +749,7 @@ P.story=()=>{initStory();const q=S.st,next=TALE.find(e=>!(e.id in q.log)&&e.id!=
  ${q.on&&next?`<p>${TX('Next letter: around','Surat seterusnya: sekitar')} ${dt8(Math.max(next.at,S.day)).getUTCFullYear()}.</p>`:''}
  <div class="acts">${btn('lang',0,lang?'English':'Bahasa Melayu')}${btn('tale',0,q.on?TX('Story: on','Cerita: hidup'):TX('Story: off','Cerita: mati'),q.on?'on':'')}</div><small>${TX('The people in this story are invented. Notes marked “True history” are real.','Watak dalam cerita ini rekaan. Nota “Sejarah sebenar” adalah fakta.')}</small>`};
 ACT.lang=()=>{lang=1-lang;try{localStorage.setItem('perak-lang',lang)}catch(e){}};ACT.tale=()=>{S.st.on=S.st.on?0:1;if(!S.st.on)S.st.cur=null};
-window.broke=()=>openPanel('broke');
+window.cheer=()=>sfx('goal');window.broke=()=>{sfx('bad');openPanel('broke')};
 P.map=()=>`<h2>Map</h2><p>Tap anywhere to go there.</p><canvas id="mm" width="${W*4}" height="${H*4}" style="width:100%;display:block;border-radius:8px;cursor:pointer" role="img" aria-label="Overview map of Penang, Perak and Selangor"></canvas>`;
 let base=null;function drawMap(){const c=el('mm');if(!c)return;const g=c.getContext('2d');if(!base){base=document.createElement('canvas');base.width=W;base.height=H;const b=base.getContext('2d'),d=b.createImageData(W,H);for(let i=0;i<N;i++){const t=th[i],o=ter[i]?[74,156,176]:[Math.max(52,140-t*26),Math.max(98,172-t*20),Math.max(58,92-t*9)];d.data.set([...o,255],i*4)}b.putImageData(d,0,0)}
  g.imageSmoothingEnabled=false;g.drawImage(base,0,0,W*4,H*4);for(const [m,col,w] of [['road','#a9713f',2],['rail','#1b1a17',2.6]]){g.strokeStyle=col;g.lineWidth=w;g.beginPath();for(let i=0;i<N;i++)if(S[m][i])for(let d=0;d<4;d++)if(linked(m,i,d)){const x=X(i)*4+2,y=Y(i)*4+2;g.moveTo(x,y);g.lineTo(x+D[d][0]*4,y+D[d][1]*4)}g.stroke()}
@@ -706,7 +763,7 @@ for(const k of [0,1,3,8])el('s'+k).onclick=()=>setSpeed(k);
 el('zi').onclick=()=>C.d*=.75;el('zo').onclick=()=>C.d*=1.33;el('zr').onclick=()=>C.a+=Math.PI/4;
 /* ---------- Loop ---------- */
 let pt=0,ht=0,press=false,slow=0,seen=0;addEventListener('pointerdown',()=>press=true,true);addEventListener('pointerup',()=>setTimeout(()=>press=false,0),true);addEventListener('pointercancel',()=>press=false,true);
-function loop(t){requestAnimationFrame(loop);const raw=t-pt,dt=Math.min(.1,raw/1000);pt=t;if(hi&&!document.hidden&&raw<1000&&++seen>30){slow=raw>55?slow+1:Math.max(0,slow-2);if(slow>70){hi=false;quality();toast('Graphics set to Simple so the game runs smoothly. You can change this in How to play.')}}if(speed)advance(dt*speed);if(dirty)redraw();doHover();setCam();drawVehs(dt);placeLabels();ren.render(scene,cam);
+function loop(t){requestAnimationFrame(loop);const raw=t-pt,dt=Math.min(.1,raw/1000);pt=t;if(hi&&!document.hidden&&raw<1000&&++seen>30){slow=raw>55?slow+1:Math.max(0,slow-2);if(slow>70){hi=false;quality();toast('Graphics set to Simple so the game runs smoothly. You can change this in How to play.')}}if(speed)advance(dt*speed);if(dirty)redraw();doHover();setCam();drawVehs(dt);soundTick(dt);placeLabels();ren.render(scene,cam);
  if(t-ht>400){ht=t;el('money').textContent=$m(S.money);el('money').className=S.money<0?'neg':'';el('date').textContent=fmt(S.day);if(!press){render();if(panel==='map')drawMap()}}}
 let begun=false;
 function start(d){if(begun)return;begun=true;makeTerrain();let ok=false;const tryLoad=s=>{try{const q=JSON.parse(s);if(q&&q.v===1&&q.road.length===OLDW*OLDH)grow(q);if(q&&q.v===1&&q.road.length===N){S=q;S.sig=S.sig||new Array(N).fill(0);S.vehs.forEach(v=>{v.nv=null;v.c=v.c.filter(x=>x.h)});S.stops.forEach(s=>{s.q=s.q||[];delete s.w;const c=cover(s.i);s.t=c.t;s.ids=c.n});rtKey='';if(S.towns.length<TOWNS.length||S.inds.length<INDS.length){settleMap();setTimeout(()=>toast('The map now reaches Selangor and Kuala Lumpur. Open Map to look around.'),1500)}derive();ok=true}}catch(e){}};if(d&&d.s)tryLoad(d.s);if(!ok){try{tryLoad(localStorage.getItem(KEY)||'')}catch(e){}}if(!ok)newGame();
@@ -715,6 +772,6 @@ function start(d){if(begun)return;begun=true;makeTerrain();let ok=false;const tr
 addEventListener('pagehide',()=>{if(S)save()});
 window.claude?.hot?.snapshot?.(()=>({s:S?dump():null}));
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
-window.dbg={cullOff:v=>noCull=v,clock:n=>clock=n,force:()=>{hi=true;quality()},lang:n=>lang=n,info:()=>({...ren.info.render,hi}),tapPend:()=>pend,C,tap,setTool,confirmBuild,openPanel,act:(k,a)=>act(k,a),setSpeed};
+window.dbg={snd:()=>AC&&{state:AC.state,rms:(()=>{const a=new Float32Array(AO.an.fftSize);AO.an.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((x,y)=>x+y*y,0)/a.length)})()},sfx:k=>sfx(k),cullOff:v=>noCull=v,clock:n=>clock=n,force:()=>{hi=true;quality()},lang:n=>lang=n,info:()=>({...ren.info.render,hi}),tapPend:()=>pend,C,tap,setTool,confirmBuild,openPanel,act:(k,a)=>act(k,a),setSpeed};
 }
 </script></body></html>

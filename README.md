@@ -16,6 +16,7 @@ Atau muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk m
 2. **Station**, **Road stop** atau **Jetty**: letak satu di setiap hujung. Setiap satu meliputi kawasan 3 petak.
 3. **Lines**, kemudian **New line**: pilih perhentian mengikut turutan.
 4. Beli kenderaan untuk laluan itu.
+   Laluan yang dah berjalan boleh diubah: buka laluan itu dan tekan **Change stops**.
 5. Ada lebih satu kereta api? Guna **Double track** antara dua stesen supaya kereta api boleh berselisih. Di landasan tunggal, kereta api menunggu giliran.
 6. Penumpang dan kargo bertukar laluan sendiri di perhentian yang sama, atau antara dua perhentian yang jaraknya 3 petak atau kurang.
 
@@ -38,7 +39,6 @@ Tiga belas surat dari 1900 hingga 1920, dalam Bahasa Melayu atau Inggeris. Keput
 
 ## Belum ada
 
-- Bunyi
 - Simpanan antara peranti (game disimpan dalam browser sahaja)
 
 Saiz bandar dan harga direka untuk permainan, bukan data sejarah.
