@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perak transport tycoon</title>
+<meta name="claude:search" content="A playable 3D transport tycoon game set in Perak and Penang from 1900. The player builds roads, railways, stations and jetties, sets up lines, buys trains, carts and ships, and carries tin ore, rubber, rice and passengers for profit while towns grow. Simple low-poly map with a red top bar and white panels. Similar to a transport management or railway simulation game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{--red:#a3241b;--ink:#1b1a17;--paper:#fff;--soft:#f1efe9;--line:#d9d5ca;--go:#1f6b3a;--yel:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color-scheme:light;background:#4f93a8;color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif;display:flex;flex-direction:column}
+button{font:600 15px/1.15 Overpass,system-ui,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #1672c4;outline-offset:1px}
+button.go{background:var(--go);border-color:var(--go);color:#fff}button.on{background:var(--yel);border-color:#b98f00}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#top{background:var(--red);color:#fff;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:6px 16px}
+#top h1{font-size:18px;font-weight:800;margin:0;flex:1 1 auto}
+#top b{font-size:19px;font-variant-numeric:tabular-nums}#money.neg{background:#fff;color:var(--red);padding:0 6px;border-radius:5px}
+#spd{display:flex;gap:4px}#spd button{min-width:44px;padding:4px 8px}
+#view{position:relative;flex:1;overflow:hidden;touch-action:none}
+#view canvas{display:block;position:absolute;inset:0}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.2;padding:2px 6px;border-radius:5px;background:#fff;color:var(--ink);will-change:transform}
+.lb.i{background:#3a3226;color:#fff}.lb.s{background:var(--yel)}
+#panel{position:absolute;right:10px;top:10px;width:330px;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow:auto;background:var(--paper);border-radius:12px;padding:14px 16px;box-shadow:0 3px 14px #0005;touch-action:pan-y}
+#panel[hidden],#ask[hidden],#toast[hidden]{display:none}
+#panel h2{font-size:21px;line-height:1.1;margin:0 44px 8px 0}#panel h3{font-size:16px;margin:16px 0 6px}
+#panel p{margin:6px 0}#x{position:absolute;right:8px;top:8px;width:44px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
+.row>button,.row button{flex:none}.row small,#panel small{display:block;font-size:14px;color:#57534a}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.done{color:var(--go);font-weight:600}.neg2{color:var(--red)}
+#ask{position:absolute;left:10px;bottom:10px;max-width:min(440px,calc(100% - 20px));background:var(--paper);border-radius:12px;padding:12px 14px;box-shadow:0 3px 14px #0005}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:8px;max-width:calc(100% - 32px);width:max-content;pointer-events:none}
+#zoom{position:absolute;left:10px;top:10px;display:grid;gap:6px}#zoom button{width:44px;padding:0;font-size:20px}
+#tools{background:var(--paper);display:flex;gap:6px;padding:8px 16px;overflow-x:auto;border-top:1px solid var(--line)}#tools button{flex:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;padding:20px;font-size:18px}
+@media(max-width:620px){#panel{top:auto;bottom:10px;max-height:56%;left:10px;width:auto}#top h1{display:none}#top{justify-content:space-between;gap:4px 10px}#top b{font-size:17px}}
+</style></head><body>
+<header id="top"><h1>Perak transport tycoon</h1><b id="money">$0</b><b id="date">1 Jan 1900</b>
+<div id="spd"><button id="s0" aria-label="Pause">II</button><button id="s1">1x</button><button id="s3">3x</button><button id="s8">8x</button></div></header>
+<main id="view"><div id="load">Loading the map of Perak and Penang</div><div id="labels"></div>
+<div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Rotate map">↻</button></div>
+<div id="ask" hidden></div><div id="toast" role="status" hidden></div>
+<section id="panel" hidden><button id="x" aria-label="Close panel">✕</button><div id="pb"></div></section></main>
+<nav id="tools"></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ---------- World data. Tile = about 2 km. x runs east, y runs south. ---------- */
+const W=72,H=94,N=W*H,R=3; // R = how far a stop reaches
+const D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]],DL=[1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2];
+const SEA=1,RIVER=2,NAV=3;
+const CARGO={pax:['Passengers','',2.2],ore:['Tin ore','t',4.2],tin:['Refined tin','t',9],rubber:['Rubber','t',6.5],rice:['Rice','t',3.4],goods:['Imported goods','t',5]};
+const TOWNS=[['George Town',8,7,12000],['Butterworth',14,8,3000],['Bukit Mertajam',19,10,3200],['Parit Buntar',19,23,2400],['Bagan Serai',22,30,1900],['Taiping',33,38,7500],['Port Weld',27,39,1300],['Kuala Kangsar',44,43,3200],['Sungai Siput',51,40,1400],['Ipoh',52,52,7000],['Batu Gajah',49,60,3000],['Kampar',56,69,4000],['Tapah',61,75,2000],['Teluk Anson',48,84,3600],['Lumut',27,73,1200]];
+// kind: produces / accepts
+const KIND={mine:{n:'Tin mine',out:'ore',col:0x8a7a66},smelter:{n:'Tin smelter',in:['ore'],out:'tin',col:0x555a60},docks:{n:'Export docks',in:['ore','tin','rubber'],out:'goods',col:0x7d5a3c},estate:{n:'Rubber estate',out:'rubber',col:0x3f6b35},padi:{n:'Padi fields',out:'rice',col:0xc9b63f}};
+const INDS=[['Kamunting tin mine','mine',33,34,70],['Gopeng tin mine','mine',58,60,85],['Kampar tin mine','mine',59,67,80],['Tronoh tin mine','mine',46,62,75],['Chemor tin mine','mine',54,46,65],['Butterworth smelter','smelter',14,11,0],['Penang docks','docks',8,9,0],['Port Weld docks','docks',25,41,0],['Teluk Anson docks','docks',46,87,0],['Kuala Kangsar rubber estate','estate',41,46,45],['Sungai Siput rubber estate','estate',49,37,45],['Batu Gajah rubber estate','estate',47,57,50],['Krian padi fields','padi',17,26,80],['Bagan Serai padi fields','padi',20,33,80]];
+const VT={
+ cart:{n:'Bullock cart',m:'road',y:1900,pax:0,f:6,v:.45,c:600,r:110},
+ gharry:{n:'Horse gharry',m:'road',y:1900,pax:8,f:0,v:.65,c:900,r:180},
+ bus:{n:'Motor bus',m:'road',y:1908,pax:26,f:0,v:1.15,c:4500,r:800},
+ lorry:{n:'Motor lorry',m:'road',y:1911,pax:0,f:20,v:1.05,c:4800,r:850},
+ mixed:{n:'Mixed train',m:'rail',y:1900,pax:60,f:60,v:1.3,c:14000,r:2800,w:['p','f']},
+ goods:{n:'Goods train',m:'rail',y:1900,pax:0,f:150,v:1.2,c:18000,r:3500,w:['f','f','f']},
+ mail:{n:'Mail train',m:'rail',y:1900,pax:150,f:0,v:1.7,c:22000,r:4200,w:['p','p','p']},
+ heavy:{n:'Heavy goods train',m:'rail',y:1913,pax:0,f:280,v:1.7,c:38000,r:6000,w:['f','f','f','f','f']},
+ express:{n:'Express train',m:'rail',y:1913,pax:230,f:0,v:2.5,c:42000,r:6800,w:['p','p','p','p']},
+ tong:{n:'Tongkang',m:'water',y:1900,pax:25,f:45,v:.65,c:3800,r:550},
+ steamer:{n:'Coastal steamer',m:'water',y:1900,pax:90,f:120,v:1.1,c:32000,r:6500}};
+const MODE={road:{stop:'Road stop',tile:400,sc:800},rail:{stop:'Railway station',tile:1900,sc:5000},water:{stop:'Jetty',tile:0,sc:2500}};
+const GOALS=[
+ {t:'Extend the railway to Kuala Kangsar',d:'Carry 100 passengers to Kuala Kangsar.',r:15000,f:()=>[S.tp[7],100]},
+ {t:'Feed the smelters',d:'Deliver 600 t of tin ore.',r:10000,f:()=>[S.del.ore,600]},
+ {t:'Rice for the towns',d:'Deliver 150 t of rice to any town.',r:12000,f:()=>[S.del.rice,150]},
+ {t:'Ferry to the island',d:'Carry 300 passengers to George Town. You need jetties and ships.',r:15000,f:()=>[S.tp[0],300]},
+ {t:'Reach the Kinta Valley',d:'Carry 500 passengers to Ipoh.',r:25000,f:()=>[S.tp[9],500]},
+ {t:'Export refined tin',d:'Take ore to the Butterworth smelter, then deliver 200 t of refined tin to docks.',r:30000,f:()=>[S.del.tin,200]},
+ {t:'The trunk line',d:'Run one railway line that stops at both Butterworth and Ipoh, and complete a trip on it.',r:60000,f:()=>[S.trunk,1]},
+ {t:'A profitable company',d:'Finish a calendar year with $100,000 profit.',r:50000,f:()=>[S.best,100000]}];
+
+/* ---------- Terrain ---------- */
+const X=i=>i%W,Y=i=>i/W|0,I=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const lerpPts=(p,y)=>{for(let i=1;i<p.length;i++)if(y<=p[i][0]){const a=p[i-1],b=p[i];return a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0])}return p[p.length-1][1]};
+const COAST=[[0,11],[8,12],[16,13.5],[25,14],[33,15.5],[38,23.5],[44,25],[53,26],[61,25],[69,24],[75,24],[80,28],[86,33],[88,32],[94,37]];
+const PERAK=[[54,0],[47,24],[47,42],[42,52],[42,66],[42,79],[46,85]],MOUTH=[[46,85],[43,89],[38,86],[31,87]],KINTA=[[58,42],[55,51],[52,60],[52,70],[50,79],[46,85]],KRIAN=[[30,19],[21,21],[12,24]];
+const ter=new Uint8Array(N),hv=new Float32Array((W+1)*(H+1)),th=new Float32Array(N);
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,s=u*u*(3-2*u),t=v*v*(3-2*v);return (hash(a,b)*(1-s)+hash(a+1,b)*s)*(1-t)+(hash(a,b+1)*(1-s)+hash(a+1,b+1)*s)*t};
+const dseg=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
+const dpoly=(x,y,p)=>{let m=99;for(let i=1;i<p.length;i++)m=Math.min(m,dseg(x,y,p[i-1],p[i]));return m};
+function makeTerrain(){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=lerpPts(COAST,y+.5)+(noise(x*.5,y*.5)-.5)*1.2;
+  const isl=((x+.5-6)/3.7)**2+((y+.5-10.5)/5.7)**2<1||((x+.5-19.5)/1.7)**2+((y+.5-73)/2.8)**2<1;
+  ter[I(x,y)]=x+.5<c&&!isl?SEA:0}
+ const carve=(p,k)=>{for(let j=1;j<p.length;j++){let [x,y]=p[j-1];const [a,b]=p[j];for(;;){if(inb(x,y)&&ter[I(x,y)]!==SEA)ter[I(x,y)]=k;if(x===a&&y===b)break;
+   const dx=a-x,dy=b-y;if(Math.abs(dx)>=Math.abs(dy)){x+=Math.sign(dx);if(hash(x,y)*Math.abs(dx)<Math.abs(dy))y+=Math.sign(dy)}else{y+=Math.sign(dy);if(hash(x,y)*Math.abs(dy)<Math.abs(dx))x+=Math.sign(dx)}}}};
+ carve(PERAK,RIVER);carve(KINTA,RIVER);carve(KRIAN,RIVER);carve(MOUTH,NAV);
+ const RG=[[[[38,4],[38,36]],2.6,3.6],[[[38,49],[35,57]],2.4,2.4],[[[66,0],[68,45],[71,93]],5.5,6.5],[[[47,47],[46,56]],1.3,1.5],[[[5,9],[5,13]],1.2,1.6]];
+ for(let y=0;y<=H;y++)for(let x=0;x<=W;x++){let s=0;for(const [a,b] of [[0,0],[-1,0],[0,-1],[-1,-1]])if(!inb(x+a,y+b)||ter[I(x+a,y+b)]===SEA)s++;
+  let h=.14+noise(x*.35,y*.35)*.28;for(const [p,w,k] of RG){const d=dpoly(x,y,p);h+=k*Math.exp(-d*d/(w*w))*(.65+.7*noise(x*.6+9,y*.6))}
+  h*=.25+.75*Math.min(1,Math.min(dpoly(x,y,PERAK),dpoly(x,y,KINTA))/3);
+  hv[y*(W+1)+x]=s===4?-.5:s?.06:Math.max(.1,h)}
+ for(let i=0;i<N;i++)th[i]=ground(X(i)+.5,Y(i)+.5)}
+function ground(x,y){x=Math.max(0,Math.min(W-.001,x));y=Math.max(0,Math.min(H-.001,y));const a=x|0,b=y|0,u=x-a,v=y-b,q=b*(W+1)+a;return (hv[q]*(1-u)+hv[q+1]*u)*(1-v)+(hv[q+W+1]*(1-u)+hv[q+W+2]*u)*v}
+
+/* ---------- Game state (plain JSON, so it can be saved) ---------- */
+let S,netV=1,paths=new Map(),bld=new Uint8Array(N),stopAt=new Map(),dirty=true,undo=null;
+const indTiles=o=>[I(o.x,o.y),I(o.x+1,o.y),I(o.x,o.y+1),I(o.x+1,o.y+1)];
+const water=i=>ter[i]===SEA||ter[i]===NAV;
+function derive(){bld.fill(0);S.inds.forEach(o=>indTiles(o).forEach(i=>bld[i]=2));S.towns.forEach(t=>t.b.forEach(i=>bld[i]=1));stopAt.clear();S.stops.forEach(s=>stopAt.set(s.i,s));netV++;paths.clear();dirty=true}
+function newGame(){
+ const zero=()=>Object.fromEntries(Object.keys(CARGO).map(c=>[c,0]));
+ S={v:1,money:90000,loan:0,day:0,road:new Array(N).fill(0),rail:new Array(N).fill(0),towns:[],inds:[],stops:[],lines:[],vehs:[],id:1,del:zero(),tp:TOWNS.map(()=>0),trunk:0,best:0,goals:GOALS.map(()=>0),yr:{inc:zero(),run:0,build:0,int:0,other:0},hist:[],bad:0,ev:null,price:1,log:[]};
+ S.towns=TOWNS.map(([n,x,y,p],id)=>({id,n,x,y,pop:p,b:[],got:0,pg:0}));
+ for(const t of S.towns)for(const [dx,dy] of D.filter((_,i)=>i%2===0))for(let k=0;k<2;k++){const a=[t.x+dx*k,t.y+dy*k],b=[t.x+dx*(k+1),t.y+dy*(k+1)];if(!inb(...b)||ter[I(...b)])break;link('road',I(...a),I(...b))}
+ const used=new Set();
+ INDS.forEach(([n,k,x,y,p],id)=>{let best=null,bd=99;for(let yy=y-5;yy<=y+5;yy++)for(let xx=x-5;xx<=x+5;xx++){if(!inb(xx+1,yy+1)||!inb(xx,yy))continue;const o={x:xx,y:yy},ts=indTiles(o);if(ts.some(i=>ter[i]||S.road[i]||used.has(i)))continue;
+   if(k==='docks'&&!ts.some(i=>D.some(([a,b])=>inb(X(i)+a,Y(i)+b)&&water(I(X(i)+a,Y(i)+b)))))continue;const d=Math.hypot(xx-x,yy-y);if(d<bd){bd=d;best=o}}
+  S.inds.push({id,n,k,x:best.x,y:best.y,p,stock:0,made:0,took:0,lm:[0,0],ex:0});indTiles(best).forEach(i=>used.add(i))});
+ derive();S.towns.forEach(fillTown);derive();
+ // The Taiping - Port Weld railway already exists (it opened in 1885).
+ const a=freeNear(33,40),b=freeNear(27,41),p=plan('rail',a,b);if(p){apply('rail',p.path)}
+ const s1=addStop('rail',a),s2=addStop('rail',b);derive();const l=addLine([s1.id,s2.id]);addVeh('mixed',l);S.yr.build=0;undo=null}
+function freeNear(x,y){let b=-1,bd=99;for(let i=0;i<N;i++){if(ter[i]||bld[i]||S.road[i])continue;const d=Math.hypot(X(i)-x,Y(i)-y);if(d<bd){bd=d;b=i}}return b}
+function fillTown(t){const want=Math.min(70,Math.round(t.pop/330));if(t.b.length>=want)return;const c=[];for(let y=t.y-6;y<=t.y+6;y++)for(let x=t.x-6;x<=t.x+6;x++){if(!inb(x,y))continue;const i=I(x,y);if(ter[i]||bld[i]||S.road[i]||S.rail[i]||stopAt.has(i)||th[i]>1.6)continue;c.push([Math.hypot(x-t.x,y-t.y)+hash(x,y)*.9,i])}
+ c.sort((a,b)=>a[0]-b[0]);while(t.b.length<want&&c.length){const i=c.shift()[1];t.b.push(i);bld[i]=1}dirty=true}
+const spend=(n,k)=>{S.money-=n;S.yr[k]+=n};
+function link(m,a,b){const dx=X(b)-X(a),dy=Y(b)-Y(a),d=D.findIndex(q=>q[0]===dx&&q[1]===dy);S[m][a]|=1<<d;S[m][b]|=1<<(d+4)%8}
+const linked=(m,a,d)=>S[m][a]>>d&1;
+
+/* ---------- Path finding ---------- */
+class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;let i=a.length;a.push([k,v]);while(i){const p=i-1>>1;if(a[p][0]<=k)break;a[i]=a[p];i=p}a[i]=[k,v]}pop(){const a=this.a,t=a[0],l=a.pop();if(a.length){let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=l[0])break;a[i]=a[c];i=c}a[i]=l}return t}get n(){return this.a.length}}
+function search(a,b,step){const g=new Float64Array(N).fill(Infinity),from=new Int32Array(N).fill(-1),q=new Heap;g[a]=0;q.push(0,a);while(q.n){const [k,i]=q.pop();if(i===b)break;if(k>g[i])continue;const x=X(i),y=Y(i);for(let d=0;d<8;d++){const xx=x+D[d][0],yy=y+D[d][1];if(!inb(xx,yy))continue;const j=I(xx,yy),c=step(i,j,d);if(c<0)continue;if(k+c<g[j]){g[j]=k+c;from[j]=i;q.push(k+c,j)}}}
+ if(g[b]===Infinity)return null;const p=[b];while(p[0]!==a)p.unshift(from[p[0]]);return p}
+function canBuild(m,i){if(ter[i]===SEA)return 'You cannot build on the sea.';if(bld[i])return 'A building is in the way.';const s=stopAt.get(i);if(s&&s.m!==m)return 'A '+MODE[s.m].stop.toLowerCase()+' is in the way.';return ''}
+function edgeCost(m,i,j,d){if(linked(m,i,d))return 0;const r=m==='rail',sl=Math.abs(th[i]-th[j]);let c=MODE[m].tile*DL[d];c+=sl*(r?11000:2200)+Math.max(0,th[j]-.6)*(r?2600:500);if(ter[j]||ter[i])c+=r?7500:2200;return Math.round(c)}
+function plan(m,a,b){const p=search(a,b,(i,j,d)=>canBuild(m,j)?-1:edgeCost(m,i,j,d)+20);if(!p)return null;let c=0;for(let k=1;k<p.length;k++){const d=D.findIndex(q=>q[0]===X(p[k])-X(p[k-1])&&q[1]===Y(p[k])-Y(p[k-1]));c+=edgeCost(m,p[k-1],p[k],d)}return {path:p,cost:c}}
+function apply(m,p){const old=S[m].slice();for(let k=1;k<p.length;k++)link(m,p[k-1],p[k]);netV++;paths.clear();dirty=true;return old}
+function route(m,a,b){const k=m+a+':'+b;if(paths.has(k))return paths.get(k);
+ const t=search(a,b,m==='water'?(i,j,d)=>water(j)?DL[d]:-1:(i,j,d)=>linked(m,i,d)?DL[d]:-1);let r=null;if(t){const cum=[0];for(let i=1;i<t.length;i++)cum.push(cum[i-1]+Math.hypot(X(t[i])-X(t[i-1]),Y(t[i])-Y(t[i-1])));r={t,cum,len:cum[cum.length-1]}}paths.set(k,r);return r}
+function at(p,d){d=Math.max(0,Math.min(p.len,d));let a=0,b=p.cum.length-1;while(a<b-1){const m=a+b>>1;if(p.cum[m]<=d)a=m;else b=m}const s=p.cum[b]-p.cum[a]||1,f=(d-p.cum[a])/s,i=p.t[a],j=p.t[b];return [X(i)+(X(j)-X(i))*f+.5,Y(i)+(Y(j)-Y(i))*f+.5,Math.atan2(X(j)-X(i),Y(j)-Y(i))]}
+
+/* ---------- Stops, lines, vehicles ---------- */
+const near=(i,o,w=1)=>{const x=X(i),y=Y(i);return x>=o.x-R&&x<=o.x+w-1+R&&y>=o.y-R&&y<=o.y+w-1+R};
+function cover(i){const t=S.towns.filter(t=>near(i,t)).map(t=>t.id),n=S.inds.filter(o=>near(i,o,2)).map(o=>o.id);return {t,n}}
+function stopCheck(m,i){if(stopAt.has(i))return 'There is already a stop here.';if(m==='water'){if(!water(i))return 'A jetty goes on a water tile beside land.';if(!D.some(([a,b])=>inb(X(i)+a,Y(i)+b)&&!ter[I(X(i)+a,Y(i)+b)]))return 'A jetty must touch land.';return ''}
+ if(ter[i])return 'Stops need dry land.';const e=canBuild(m,i);if(e)return e;if(S[m==='rail'?'road':'rail'][i])return m==='rail'?'A road is on this tile. Pick one beside it.':'A railway is on this tile. Pick one beside it.';return ''}
+function addStop(m,i){const c=cover(i),base=c.t.length?S.towns[c.t.sort((a,b)=>Math.hypot(S.towns[a].x-X(i),S.towns[a].y-Y(i))-Math.hypot(S.towns[b].x-X(i),S.towns[b].y-Y(i)))[0]].n:c.n.length?S.inds[c.n[0]].n:'Halt';let n=base,k=2;while(S.stops.some(s=>s.n===n&&s.m===m))n=base+' '+k++;
+ const s={id:S.id++,m,i,n,t:c.t,ids:c.n,w:{},last:-99};S.stops.push(s);stopAt.set(i,s);dirty=true;return s}
+const stop=id=>S.stops.find(s=>s.id===id),line=id=>S.lines.find(l=>l.id===id);
+// s.ids holds the covered industries; s.t the covered towns
+function accepts(s,c){if(c==='pax'||c==='goods'||c==='rice')return s.t.length>0;return s.ids.some(k=>(KIND[S.inds[k].k].in||[]).includes(c))}
+function supplies(s){const a=new Set;if(s.t.length)a.add('pax');s.ids.forEach(k=>a.add(KIND[S.inds[k].k].out));return [...a]}
+const wants=c=>Object.keys(CARGO).filter(k=>accepts(c,k));
+function lineErr(ids){if(ids.length<2)return 'Pick at least two stops.';const s=ids.map(stop);for(let i=0;i<s.length;i++){const a=s[i],b=s[(i+1)%s.length];if(!route(a.m,a.i,b.i))return a.n+' and '+b.n+' are not connected.'}return ''}
+function addLine(ids){const s=ids.map(stop),l={id:S.id++,m:s[0].m,s:ids,n:s[0].n+' – '+s[s.length-1].n,full:false,inc:0,run:0,ly:0};S.lines.push(l);return l}
+function addVeh(t,l){const v={id:S.id++,t,l:l.id,to:0,d:0,st:'load',wait:1,c:[],inc:0,from:0};S.vehs.push(v);return v}
+const dests=(l,k,c)=>{const n=l.s.length,a=stop(l.s[k]),o=[];for(let j=1;j<n;j++){const q=(k+j)%n,b=stop(l.s[q]);if(b.id===a.id||!accepts(b,c))continue;if(c==='pax'&&!b.t.some(t=>!a.t.includes(t)))continue;if(!o.includes(b.id))o.push(b.id)}return o};
+const fits=(t,c)=>c==='pax'?VT[t].pax:VT[t].f;
+const load=(v,p)=>v.c.reduce((a,x)=>a+((x.c==='pax')===p?x.q:0),0);
+function say(m){if(!S)return;S.log.unshift([S.day|0,m]);S.log.length=Math.min(S.log.length,12);if(window.toast)toast(m)}
+
+function arrive(v,l){const s=stop(l.s[v.to]);let inc=0;v.c=v.c.filter(x=>{if(x.to!==s.id)return true;const a=stop(x.fr);const dist=a?Math.hypot(X(a.i)-X(s.i),Y(a.i)-Y(s.i)):0,days=S.day-x.d,par=dist/.9+12;
+   const tf=Math.max(.35,Math.min(1,1-(days-par)/(par*4))),pay=x.q*Math.pow(dist,.92)*CARGO[x.c][2]*.65*tf*(x.c==='ore'||x.c==='tin'?S.price:1);inc+=pay;S.yr.inc[x.c]+=pay;S.del[x.c]+=x.q;
+   if(x.c==='pax'){const t=s.t.find(t=>!a||!a.t.includes(t));if(t!=null){S.tp[t]+=x.q;S.towns[t].got+=x.q}}
+   else if(x.c==='rice'||x.c==='goods'){S.towns[s.t[0]].got+=x.q*2.5}
+   else{const o=s.ids.map(k=>S.inds[k]).filter(o=>(KIND[o.k].in||[]).includes(x.c)).sort((p,q)=>(q.k==='smelter')-(p.k==='smelter'))[0];if(o)o.k==='smelter'?o.stock+=x.q*.6:o.ex+=x.q}
+   return false});
+ if(inc){S.money+=inc;l.inc+=inc;v.inc+=inc;if(window.pop)pop(s,inc);
+  if(l.m==='rail'){const ts=new Set(l.s.flatMap(k=>stop(k).t));if(ts.has(1)&&ts.has(9))S.trunk=1}}}
+function take(v,l){const s=stop(l.s[v.to]);s.last=S.day;for(const c in s.w){if(s.w[c]<1||!fits(v.t,c))continue;const ds=dests(l,v.to,c);if(!ds.length)continue;const p=c==='pax',sp=(p?VT[v.t].pax:VT[v.t].f)-load(v,p);let q=Math.min(sp,Math.floor(s.w[c]));if(q<1)continue;const use=p?ds:[ds[0]];let left=q;use.forEach((d,i)=>{const k=i===use.length-1?left:Math.floor(q/use.length);if(k>0){const e=v.c.find(x=>x.c===c&&x.fr===s.id&&x.to===d);if(e)e.q+=k;else v.c.push({c,q:k,fr:s.id,to:d,d:S.day});left-=k}});s.w[c]-=q;
+   if(!p)s.ids.forEach(k=>{const o=S.inds[k];if(KIND[o.k].out===c)o.took+=q})}}
+function moveVeh(v,dt){const l=line(v.l);if(!l)return;const s=stop(l.s[v.to]),T=VT[v.t];
+ if(v.st==='load'){take(v,l);v.wait-=dt;const ld=Math.max(T.pax?load(v,true)/T.pax:0,T.f?load(v,false)/T.f:0);
+  if(v.wait<=0&&(!l.full||ld>=.7||v.wait<-40)){v.from=v.to;v.to=(v.to+1)%l.s.length;v.d=0;v.st='go'}return}
+ const a=stop(l.s[v.from]),p=a&&route(l.m,a.i,s.i);if(!p){if(v.st!=='stuck'){v.st='stuck';say(T.n+' on '+l.n+' cannot reach '+s.n+'.')}return}v.st='go';
+ let sp=T.v;if(S.ev&&S.ev.k==='flood'){const [x,y]=at(p,v.d),t=S.towns[S.ev.t];if(Math.hypot(x-t.x,y-t.y)<8)sp*=.35}
+ v.d+=sp*dt;if(v.d>=p.len){v.d=p.len;if(S.vehs.filter(o=>o!==v&&o.st==='load'&&line(o.l)&&line(o.l).s[o.to]===s.id).length>=2)return;arrive(v,l);v.st='load';v.wait=2.5}}
+
+/* ---------- Time ---------- */
+const DAY=864e5,T0=Date.UTC(1900,0,1),dt8=d=>new Date(T0+Math.floor(d)*DAY),year=()=>dt8(S.day).getUTCFullYear();
+const RAYA0=32,LY=354.37; // Hari Raya fell around 2 February 1900 and moves with the lunar year
+const raya=d=>{const k=((d-RAYA0)%LY+LY)%LY;return k<12||k>LY-18};
+function daily(){
+ const rush=raya(S.day)?2.5:1;if(rush>1&&!S.ry){S.ry=1;say('Balik kampung rush: passenger numbers jump until Raya is over.')}if(rush===1)S.ry=0;
+ // which stops have working lines for which cargo
+ const sv=new Map;for(const l of S.lines){const vs=S.vehs.filter(v=>v.l===l.id);if(!vs.length)continue;l.s.forEach((id,k)=>{const s=stop(id);for(const c of supplies(s))if(vs.some(v=>fits(v.t,c))&&dests(l,k,c).length){if(!sv.has(id))sv.set(id,new Set);sv.get(id).add(c)}})}
+ const give=(ss,c,q)=>{ss.forEach(s=>{const fresh=S.day-s.last<35;const r=fresh?.75:.4;s.w[c]=Math.min((s.w[c]||0)+q*r/ss.length,c==='pax'?500:700)})};
+ for(const t of S.towns){const ss=S.stops.filter(s=>s.t.includes(t.id)&&sv.get(s.id)?.has('pax'));if(ss.length)give(ss,'pax',t.pop*.0013*rush*Math.min(1.6,.8+.2*ss.length))}
+ for(const o of S.inds){const c=KIND[o.k].out;let q=o.p/30;if(o.k==='smelter'){q=o.stock*.12}else if(o.k==='docks')q=(25+o.lastEx*.35||25)/30;const ss=S.stops.filter(s=>s.ids.includes(o.id)&&sv.get(s.id)?.has(c));o.made+=q;if(ss.length){give(ss,c,q);if(o.k==='smelter')o.stock-=q}}
+ for(const s of S.stops)for(const c in s.w)s.w[c]*=.997;
+ let run=0;for(const v of S.vehs){const r=VT[v.t].r/365,l=line(v.l);run+=r;if(l)l.run+=r}for(const s of S.stops)run+=MODE[s.m].sc*.05/365;spend(run,'run');
+ if(S.ev&&S.day>S.ev.end){if(S.ev.k==='boom'||S.ev.k==='slump')S.price=1;say(S.ev.k==='flood'?'The flood near '+S.towns[S.ev.t].n+' has gone down.':'Tin prices are back to normal.');S.ev=null}
+ const d=dt8(S.day);if(d.getUTCDate()===1)monthly(d)}
+function monthly(d){const m=d.getUTCMonth();
+ for(const o of S.inds){o.lm=[o.made,o.took];if(['mine','estate','padi'].includes(o.k)&&o.made&&o.took/o.made>.5&&o.p<300)o.p*=1.015;o.made=o.took=0;o.lastEx=o.ex;o.ex=0}
+ for(const t of S.towns){const g=Math.min(.018,.0004+t.got/t.pop*.09);t.pg=g;t.pop*=1+g;t.got=0;fillTown(t)}
+ const it=S.loan*.06/12;spend(it,'int');
+ if(!S.ev){const r=Math.random();if((m>=9||m===0)&&r<.22){const c=[5,7,9,10,13,3];const t=c[Math.random()*c.length|0];S.ev={k:'flood',t,end:S.day+35};say('Monsoon flood near '+S.towns[t].n+'. Vehicles there move slowly.')}
+  else if(r>.96){S.ev={k:'boom',end:S.day+150};S.price=1.5;say('Tin boom. Tin and ore pay 50% more for five months.')}else if(r>.93){S.ev={k:'slump',end:S.day+120};S.price=.7;say('Tin slump. Tin and ore pay 30% less for four months.')}}
+ if(m===0){const y=S.yr,inc=Object.values(y.inc).reduce((a,b)=>a+b,0),pr=inc-y.run-y.int;S.hist.unshift({y:d.getUTCFullYear()-1,inc,run:y.run,int:y.int,build:y.build,pr});S.hist.length=Math.min(8,S.hist.length);S.best=Math.max(S.best,pr);for(const c in y.inc)y.inc[c]=0;y.run=y.build=y.int=0;S.lines.forEach(l=>{l.ly=l.inc-l.run;l.inc=l.run=0});say('Year ended. Operating profit: '+$m(pr)+'.');
+  const nv=Object.values(VT).filter(v=>v.y===d.getUTCFullYear()&&v.y>1900);if(nv.length)say('New vehicle on sale: '+nv.map(v=>v.n).join(' and ')+'.')}
+ if(S.money<0){S.bad++;if(S.bad>=6&&S.loan>=300000){speed=0;if(window.broke)broke()}else say('Your account is overdrawn. Borrow in Finance or sell vehicles.')}else S.bad=0;
+ save()}
+function checkGoals(){GOALS.forEach((g,i)=>{if(S.goals[i])return;const [a,b]=g.f();if(a>=b){S.goals[i]=1;S.money+=g.r;say('Goal complete: '+g.t+'. Bonus '+$m(g.r)+'.')}})}
+function advance(days){while(days>0){const dt=Math.min(.2,days);days-=dt;const a=S.day|0;S.day+=dt;for(const v of S.vehs)moveVeh(v,dt);if((S.day|0)>a){daily();checkGoals()}}}
+const $m=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString('en');
+const KEY='perak-tycoon-1',dump=()=>JSON.stringify(S);
+function save(){try{localStorage.setItem(KEY,dump())}catch(e){}}
+let speed=1;
+</script>
+<script>
+"use strict";{
+const el=id=>document.getElementById(id),view=el('view'),labels=el('labels');
+/* ---------- Scene ---------- */
+let ren,scene,cam,terr,tool=null,anchor=null,pend=null,sel=null,pick=[],panel=null;
+const C={x:35,y:42,d:30,a:0,p:.95};
+const M4=new THREE.Matrix4,V=(x,y,z)=>new THREE.Vector3(x,y,z),mat=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
+const BOX=new THREE.BoxGeometry(1,1,1),G={};
+function inst(name,geo,m,max){const q=new THREE.InstancedMesh(geo,m,max);if(m.color.getHex()===0xffffff)q.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3),3);q.count=0;q.frustumCulled=false;scene.add(q);G[name]=q}
+const Q=new THREE.Quaternion,E=new THREE.Euler;
+function put(q,x,y,z,sx,sy,sz,ry=0,rx=0,col){if(q.count>=q.instanceMatrix.count)return;E.set(rx,ry,0,'YXZ');Q.setFromEuler(E);M4.compose(V(x,y,z),Q,V(sx,sy,sz));q.setMatrixAt(q.count,M4);if(col!=null)q.setColorAt(q.count,new THREE.Color(col));q.count++}
+function done(...a){a.forEach(k=>{G[k].instanceMatrix.needsUpdate=true;if(G[k].instanceColor)G[k].instanceColor.needsUpdate=true})}
+function initScene(){
+ ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(2,devicePixelRatio));view.prepend(ren.domElement);
+ scene=new THREE.Scene;scene.background=new THREE.Color(0x9fd0dc);scene.fog=new THREE.Fog(0x9fd0dc,70,150);cam=new THREE.PerspectiveCamera(40,1,.5,220);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x6b7a55,.62));const sun=new THREE.DirectionalLight(0xfff2d8,.55);sun.position.set(-30,40,-15);scene.add(sun);
+ const pos=[],col=[],c=new THREE.Color;
+ for(let i=0;i<N;i++){const x=X(i),y=Y(i),h=(a,b)=>hv[b*(W+1)+a],P=(a,b)=>[a,h(a,b),b];pos.push(...P(x,y),...P(x,y+1),...P(x+1,y),...P(x+1,y),...P(x,y+1),...P(x+1,y+1));
+  const t=th[i],r=hash(x,y)*.05;if(ter[i]===SEA)c.setHex(0x3c86a0);else if(ter[i])c.setHex(0x4d97b0);else if(t<.12)c.setHex(0xc9bd8a);else if(x<25&&y>20&&y<36)c.setHSL(.2,.45,.5+r);else if(t>3.6)c.setHSL(.27,.16,.36+r);else c.setHSL(.3,.38,Math.max(.25,.43-t*.07)+r);
+  for(let k=0;k<6;k++)col.push(c.r,c.g,c.b)}
+ const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();terr=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));scene.add(terr);
+ const sea=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshLambertMaterial({color:0x4d9ab3}));sea.rotation.x=-Math.PI/2;sea.position.set(W/2,-.02,H/2);scene.add(sea);
+ const w=()=>mat(0xffffff),cone=new THREE.ConeGeometry(.5,1,5),roof=new THREE.ConeGeometry(.72,1,4);roof.rotateY(Math.PI/4);
+ inst('tree',cone,w(),5000);inst('wall',BOX,w(),1400);inst('roof',roof,w(),1400);inst('road',BOX,mat(0xb79f78),9000);inst('bed',BOX,mat(0x6d5f50),9000);inst('rail',BOX,mat(0x2b2b2e),9000);inst('veh',BOX,w(),3000);
+ G.pre=new THREE.Line(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0xffe14a,depthTest:false}));G.pre.renderOrder=5;G.pre.frustumCulled=false;scene.add(G.pre);
+ inst('dot',BOX,new THREE.MeshBasicMaterial({color:0xffd23f,depthTest:false}),400);G.dot.renderOrder=6;
+ G.box=new THREE.LineLoop(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0xffffff,depthTest:false}));G.box.renderOrder=7;G.box.frustumCulled=false;scene.add(G.box)}
+function seg(q,i,d,w,h,lift){const x=X(i)+.5,y=Y(i)+.5,ex=x+D[d][0]/2,ey=y+D[d][1]/2,a=Math.max(.08,th[i]),b=Math.max(.08,ground(ex,ey)),L=Math.hypot(ex-x,ey-y);put(q,(x+ex)/2,(a+b)/2+lift,(y+ey)/2,w,h,Math.hypot(L,b-a)+.06,Math.atan2(ex-x,ey-y),-Math.atan2(b-a,L))}
+const WALL=[0xf3ead6,0xe8d3b0,0xd9e2dc,0xefc9a5],ROOF=[0xa8452f,0x8c3a2a,0xb8603a,0x6f4a36];
+function redraw(){dirty=false;for(const k of ['tree','wall','roof','road','bed','rail'])G[k].count=0;
+ for(let i=0;i<N;i++){const x=X(i)+.5,y=Y(i)+.5,h=hash(X(i)*3,Y(i)*7),used=bld[i]||S.road[i]||S.rail[i]||stopAt.has(i);
+  for(let d=0;d<8;d++){if(linked('road',i,d))seg(G.road,i,d,.3,.05,.05);if(linked('rail',i,d)){seg(G.bed,i,d,.3,.05,.06);seg(G.rail,i,d,.11,.05,.1)}}
+  if(!used&&!ter[i]&&th[i]<3.9&&h<(x<25&&y>20&&y<36?.06:.2+Math.min(.55,th[i]*.35))){const s=.5+hash(x,y)*.4;put(G.tree,x+h-.1,th[i]+s/2-.05,y+hash(y,x)*.5-.25,.7,s,.7,0,0,[0x2f6b35,0x3b7a3a,0x27592f][h*97%3|0])}}
+ for(const t of S.towns)for(const i of t.b){const x=X(i),y=Y(i),r=hash(x,y),dc=Math.hypot(x-t.x,y-t.y),hh=.3+Math.max(0,(1.9-dc*.5))*.22*Math.min(2,t.pop/5000)+r*.12,g=th[i];put(G.wall,x+.5,g+hh/2-.05,y+.5,.66,hh+.1,.6,0,0,WALL[r*4|0]);put(G.roof,x+.5,g+hh+.14,y+.5,.76,.28,.7,0,0,ROOF[hash(y,x)*4|0])}
+ for(const o of S.inds){const g=ground(o.x+1,o.y+1),c=KIND[o.k].col;
+  if(o.k==='padi')for(let k=0;k<4;k++)put(G.wall,o.x+.5+k%2,g,o.y+.5+(k>>1),.9,.16,.9,0,0,k%3?0xd8c64c:0xa9bf45);
+  else if(o.k==='estate'){for(let k=0;k<9;k++)put(G.tree,o.x+.35+k%3*.65,g+.32,o.y+.35+(k/3|0)*.65,.55,.7,.55,0,0,0x2c5a2c);put(G.wall,o.x+1,g+.12,o.y+1.85,.7,.3,.3,0,0,0xe8e0cf)}
+  else{put(G.wall,o.x+.8,g+.25,o.y+1,1.3,.6,1.5,0,0,c);put(G.wall,o.x+1.65,g+.45,o.y+.5,.3,1.1,.3,0,0,o.k==='smelter'?0x8d2f22:0xcbb899);if(o.k==='smelter')put(G.wall,o.x+1.65,g+.5,o.y+1.4,.3,1.3,.3,0,0,0x8d2f22);if(o.k==='mine')put(G.wall,o.x+1.5,g+.05,o.y+1.5,.8,.14,.8,0,0,0x9ec4c4)}}
+ for(const s of S.stops){const x=X(s.i)+.5,y=Y(s.i)+.5,g=Math.max(.06,th[s.i]);if(s.m==='water'){put(G.wall,x,.12,y,.8,.1,.8,0,0,0x8c6b46);put(G.wall,x,.3,y,.3,.3,.3,0,0,0xffd23f)}else{put(G.wall,x,g+.1,y,.94,.07,.94,0,0,s.m==='rail'?0xcfc6b4:0xd8cfae);put(G.wall,x+.32,g+.28,y,.24,.34,.7,0,0,s.m==='rail'?0xa3241b:0xffd23f)}}
+ done('tree','wall','roof','road','bed','rail');makeLabels()}
+function drawVehs(){const q=G.veh;q.count=0;for(const v of S.vehs){const l=line(v.l);if(!l)continue;let p,d;const a=stop(l.s[v.from]),b=stop(l.s[v.to]);if(v.st==='load'){p=a&&a!==b&&route(l.m,a.i,b.i);d=p?p.len:0;if(!p){p={t:[b.i,b.i],cum:[0,0],len:0};d=0}}else{p=a&&route(l.m,a.i,b.i);d=v.d;if(!p)continue}
+  const T=VT[v.t],full=load(v,false)>0,bx=(back,w,h,len,c,up=0)=>{const [x,y,r]=at(p,d-back);put(q,x,(l.m==='water'?.02:Math.max(.08,ground(x,y))+.16)+h/2+up,y,w,h,len,r,0,c)};
+  if(l.m==='rail'){const e=.42*(T.w.length+1);if(d<e)d=Math.min(p.len,e);bx(0,.26,.26,.42,0x1f3d2b);bx(-.1,.1,.16,.1,0x111111,.24);T.w.forEach((w,i)=>bx(.48*(i+1),.26,w==='p'?.28:.18,.42,w==='p'?0x8a3a20:full?0xb9a37a:0x54504a))}
+  else if(l.m==='water'){const k=v.t==='steamer'?1.4:.9;bx(0,.34*k,.16,.9*k,k>1?0x22282c:0x7a5330);bx(.1,.22*k,.2,.35*k,0xf2efe6,.14);if(k>1)bx(.1,.12,.3,.12,0xa3241b,.3)}
+  else if(v.t==='cart'||v.t==='gharry'){bx(0,.2,.18,.26,v.t==='cart'?0x9a6b3a:0x22303c);bx(-.28,.12,.15,.2,v.t==='cart'?0xe6dcc8:0x5b3520)}
+  else{bx(0,.24,v.t==='bus'?.28:.2,.46,v.t==='bus'?0xe0b020:0x3a5f86)}}
+ done('veh')}
+/* ---------- Labels ---------- */
+let LB=[];
+function makeLabels(){labels.textContent='';LB=[];const add=(c,t,x,y,h,far)=>{const e=document.createElement('div');e.className='lb '+c;e.textContent=t;labels.append(e);LB.push({e,x,y,h,far})};
+ S.towns.forEach(t=>add('t',t.n,t.x+.5,t.y+.5,1.5,200));S.inds.forEach(o=>add('i',o.n,o.x+1,o.y+1,1.2,34));S.stops.forEach(s=>add('s',s.n,X(s.i)+.5,Y(s.i)+.5,.7,20))}
+function placeLabels(){const w=view.clientWidth,h=view.clientHeight,v=V(0,0,0),boxes=[];for(const l of LB){let on=C.d<l.far;if(on){v.set(l.x,Math.max(0,ground(l.x,l.y))+l.h,l.y).project(cam);on=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;if(on){const x=(v.x+1)/2*w,y=(1-v.y)/2*h;l.w=l.w||l.e.offsetWidth;const b=[x-l.w/2,y-20,x+l.w/2,y];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))on=false;else{boxes.push(b);l.e.style.transform=`translate(${b[0]|0}px,${b[1]|0}px)`}}}l.e.style.visibility=on?'':'hidden'}}
+window.pop=(s,n)=>{if(speed>3||document.hidden)return;const v=V(X(s.i)+.5,1,Y(s.i)+.5).project(cam);if(v.z>1)return;const e=document.createElement('div');e.className='lb';e.style.cssText=`background:#1f6b3a;color:#fff;left:${(v.x+1)/2*view.clientWidth}px;top:${(1-v.y)/2*view.clientHeight-30}px`;e.textContent='+'+$m(n);labels.append(e);setTimeout(()=>e.remove(),1400)};
+/* ---------- Camera ---------- */
+function setCam(){C.d=Math.max(9,Math.min(95,C.d));C.x=Math.max(0,Math.min(W,C.x));C.y=Math.max(0,Math.min(H,C.y));const c=Math.cos(C.p)*C.d,g=Math.max(0,ground(C.x,C.y));cam.position.set(C.x+Math.sin(C.a)*c,g+Math.sin(C.p)*C.d,C.y+Math.cos(C.a)*c);cam.lookAt(C.x,g,C.y);cam.updateMatrixWorld()}
+function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ray=new THREE.Raycaster;
+function tileAt(px,py){const r=view.getBoundingClientRect();ray.setFromCamera({x:(px-r.left)/r.width*2-1,y:1-(py-r.top)/r.height*2},cam);const h=ray.intersectObject(terr)[0];if(h)return Math.min(N-1,h.faceIndex>>1);return -1}
+function pan(dx,dy){const k=C.d*.00085*(900/view.clientHeight);const c=Math.cos(C.a),s=Math.sin(C.a);C.x-=(dx*c+dy*s*1.2)*k;C.y-=(-dx*s+dy*c*1.2)*k}
+const ptr=new Map;let moved=0,gest=null,hov=-1;
+const cv=()=>ren.domElement;
+function bindInput(){const c=cv();c.style.touchAction='none';
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY,e.button]);if(ptr.size===1)moved=0;gest=null});
+ c.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p){hover(e);return}const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);p[0]=e.clientX;p[1]=e.clientY;
+  if(ptr.size===2){moved=99;const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),an=Math.atan2(a[1]-b[1],a[0]-b[0]);if(gest){C.d*=gest[0]/d;let q=an-gest[1];if(Math.abs(q)<1)C.a+=q}gest=[d,an];pan(dx/2,dy/2)}
+  else if(moved>6){if(p[2]===2){C.a-=dx*.006;C.p=Math.max(.45,Math.min(1.45,C.p+dy*.004))}else pan(dx,dy)}});
+ const up=e=>{const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);gest=null;if(p&&e.type==='pointerup'&&moved<=6&&p[2]===0)tap(tileAt(e.clientX,e.clientY))};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ c.addEventListener('wheel',e=>{e.preventDefault();C.d*=Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.003)},{passive:false});c.addEventListener('contextmenu',e=>e.preventDefault());
+ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),s=C.d*3;if(k==='w'||k==='arrowup')pan(0,s);else if(k==='s'||k==='arrowdown')pan(0,-s);else if(k==='a'||k==='arrowleft')pan(s,0);else if(k==='d'||k==='arrowright')pan(-s,0);else if(k==='q')C.a+=.15;else if(k==='e')C.a-=.15;else if(k==='escape')setTool(null);else if(k==='enter'&&pend&&document.activeElement.tagName!=='BUTTON')confirmBuild();else if(k===' '&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();setSpeed(speed?0:last)}});
+ new ResizeObserver(size).observe(view)}
+let hq=null;function hover(e){if(!tool||e.pointerType==='touch')return;hq=[e.clientX,e.clientY]}
+function doHover(){if(!hq||pend)return;const t=tileAt(...hq);hq=null;if(t<0||t===hov)return;hov=t;if((tool==='road'||tool==='rail')&&anchor!=null){const p=plan(tool,anchor,t);preview(p?p.path:[anchor]);ask(p?`<b>${$m(p.cost)}</b> for this ${tool==='rail'?'railway':'road'}. Click to choose the end.`:'No route to here.',0)}else{frame(t,MODE[tool]||STOPS[tool]?R:0,!!STOPS[tool])}}
+/* ---------- Building tools ---------- */
+const STOPS={sroad:'road',srail:'rail',swater:'water'};
+function preview(p){const a=(p||[]).map(i=>V(X(i)+.5,Math.max(.1,th[i])+.25,Y(i)+.5));G.pre.geometry.dispose();G.pre.geometry=new THREE.BufferGeometry().setFromPoints(a.length>1?a:[]);G.pre.visible=a.length>1;G.dot.count=0;a.slice(0,400).forEach(v=>put(G.dot,v.x,v.y,v.z,.2,.08,.2));done('dot')}
+function frame(i,r,stopTool){if(i==null||i<0){G.box.visible=false;return}const x0=X(i)-(stopTool?r:0),y0=Y(i)-(stopTool?r:0),n=stopTool?2*r+1:1,a=[];const P=(x,y)=>a.push(V(x,Math.max(.05,ground(x,y))+.12,y));for(let k=0;k<n;k++)P(x0+k,y0);for(let k=0;k<n;k++)P(x0+n,y0+k);for(let k=0;k<n;k++)P(x0+n-k,y0+n);for(let k=0;k<n;k++)P(x0,y0+n-k);G.box.geometry.dispose();G.box.geometry=new THREE.BufferGeometry().setFromPoints(a);G.box.visible=true}
+function ask(h,ok,label='Build'){const a=el('ask');a.hidden=!h;if(!h)return;a.innerHTML=`<div>${h}</div><div class="acts">${ok?`<button class="go" id="ok">${label}</button>`:''}<button id="no">${ok?'Cancel':'Stop'}</button></div>`;if(ok)el('ok').onclick=confirmBuild;el('no').onclick=()=>ok?cancelPend():setTool(null)}
+const START={road:'Tap where the road starts.',rail:'Tap where the railway starts.',sroad:'Tap a road tile or open land. The white square shows the area it serves.',srail:'Tap a railway tile. The white square shows the area it serves.',swater:'Tap a water tile beside land.',dem:'Tap a road, railway or stop to remove it. Costs $100 a tile.'};
+function setTool(t){tool=tool===t?null:t;anchor=null;pend=null;hov=-1;preview();frame(null);ask(tool?START[tool]:'',0);if(tool)openPanel(null);tools()}
+function cancelPend(){const r=tool==='road'||tool==='rail';pend=null;preview(r&&anchor!=null?[anchor]:null);frame(null);hov=-1;ask(r&&anchor!=null?'Tap where it ends.':START[tool]||'',0)}
+function coverText(i){const c=cover(i),s={t:c.t,ids:c.n},nm=[...c.t.map(k=>S.towns[k].n),...c.n.map(k=>S.inds[k].n)],L=a=>a.map(k=>CARGO[k][0].toLowerCase()).join(', ');return nm.length?`Serves ${nm.join(', ')}.<br>Supplies ${L(supplies(s))||'nothing'}. Accepts ${L(wants(s))||'nothing'}.`:'Nothing is in range here. It would get no cargo.'}
+function tap(i){if(i<0)return;
+ if(tool==='road'||tool==='rail'){const e=canBuild(tool,i);if(e){toast(e);return}if(anchor==null){anchor=i;preview([i]);ask('Tap where it ends.',0);return}
+  if(i===anchor)return;const p=plan(tool,anchor,i);if(!p){toast('No route between those two points.');return}pend={k:'net',m:tool,...p,end:i};preview(p.path);const br=p.path.filter(j=>ter[j]).length;ask(`<b>${$m(p.cost)}</b> for ${p.path.length-1} tiles of ${tool==='rail'?'railway':'road'}${br?`, including ${br} bridge ${br>1?'tiles':'tile'}`:''}.${p.cost>S.money?' You cannot afford this.':''}`,p.cost<=S.money);return}
+ if(STOPS[tool]){const m=STOPS[tool],e=stopCheck(m,i);if(e){toast(e);return}const c=MODE[m].sc;pend={k:'stop',m,i,cost:c};frame(i,R,true);ask(`<b>${MODE[m].stop}, ${$m(c)}</b><br>${coverText(i)}${c>S.money?'<br>You cannot afford this.':''}`,c<=S.money);return}
+ if(tool==='dem'){const s=stopAt.get(i);if(!s&&!S.road[i]&&!S.rail[i]){toast('Nothing of yours to remove here.');return}pend={k:'dem',i,cost:100};frame(i,0);ask(s?`Remove ${s.n} ${MODE[s.m].stop.toLowerCase()}? Lines left with one stop are closed and their vehicles sold.`:'Remove the track or road on this tile?',1,'Remove');return}
+ const s=stopAt.get(i);if(panel==='new'){if(s)addPick(s.id);return}if(s){openPanel('stop',s.id);return}
+ const o=S.inds.find(o=>indTiles(o).includes(i));if(o){openPanel('ind',o.id);return}const t=S.towns.find(t=>t.b.includes(i)||Math.abs(X(i)-t.x)<2&&Math.abs(Y(i)-t.y)<2);if(t){openPanel('town',t.id);return}openPanel(null)}
+function confirmBuild(){const p=pend;if(!p||p.cost>S.money)return;
+ if(p.k==='net'){const old=apply(p.m,p.path);spend(p.cost,'build');undo={m:p.m,old,cost:p.cost};anchor=p.end;pend=null;preview([anchor]);ask('Built. Tap the next point to continue, or stop.',0)}
+ else if(p.k==='stop'){const s=addStop(p.m,p.i);spend(p.cost,'build');undo=null;pend=null;frame(null);ask(`${s.n} built. Tap to place another, or open Lines to connect your stops.`,0)}
+ else{spend(100,'build');undo=null;const s=stopAt.get(p.i);if(s)dropStop(s);else for(const m of ['road','rail'])for(let d=0;d<8;d++)if(linked(m,p.i,d)){const j=I(X(p.i)+D[d][0],Y(p.i)+D[d][1]);S[m][j]&=~(1<<(d+4)%8);S[m][p.i]&=~(1<<d)}derive();cancelPend()}
+ hov=-1;tools();save()}
+function dropStop(s){S.stops=S.stops.filter(q=>q!==s);for(const l of [...S.lines]){if(!l.s.includes(s.id))continue;l.s=l.s.filter(k=>k!==s.id);if(new Set(l.s).size<2)dropLine(l);else S.vehs.filter(v=>v.l===l.id).forEach(v=>{v.to=v.from=0;v.st='load';v.wait=1;v.c=[]})}for(const v of S.vehs)v.c=v.c.filter(x=>x.to!==s.id)}
+const worth=v=>VT[v.t].c*.6;
+function sell(v){S.money+=worth(v);S.vehs=S.vehs.filter(q=>q!==v)}
+function dropLine(l){S.vehs.filter(v=>v.l===l.id).forEach(sell);S.lines=S.lines.filter(q=>q!==l)}
+function doUndo(){if(!undo)return;S[undo.m]=undo.old;S.money+=undo.cost;S.yr.build-=undo.cost;undo=null;derive();setTool(null);toast('Last build undone and refunded.');tools()}
+/* ---------- Panels ---------- */
+const TB=[['rail','Railway'],['srail','Station'],['road','Road'],['sroad','Road stop'],['swater','Jetty'],['dem','Remove'],['undo','Undo'],['lines','Lines'],['fin','Finance'],['goals','Goals'],['help','How to play']];
+function tools(){el('tools').innerHTML=TB.map(([k,n])=>`<button id="t-${k}" class="${tool===k||panel===k?'on':''}" ${k==='undo'&&!undo?'disabled':''}>${n}</button>`).join('');TB.forEach(([k])=>el('t-'+k).onclick=()=>{if(k==='undo')doUndo();else if(START[k])setTool(k);else{if(tool)setTool(null);openPanel(panel===k?null:k)}})}
+function openPanel(k,id){panel=k;sel=id;if(k!=='new')pick=[];el('panel').hidden=!k;el('panel').scrollTop=0;render();tools()}
+el('x').onclick=()=>openPanel(null);
+const amt=(c,q)=>`${Math.round(q).toLocaleString('en')}${CARGO[c][1]?' '+CARGO[c][1]:''} ${CARGO[c][0].toLowerCase()}`;
+const ACT={};window.act=(k,a)=>{ACT[k](a);render();save()};
+const btn=(k,a,t,c='',dis)=>`<button class="${c}" data-k="${k}" data-a="${a}" ${dis?'disabled':''}>${t}</button>`;
+el('pb').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b&&!b.disabled)act(b.dataset.k,b.dataset.a)});
+function addPick(id){const s=stop(id);if(pick.length&&stop(pick[0]).m!==s.m){toast('All stops on a line must be the same type.');return}if(pick[pick.length-1]===id)return;pick.push(id);render()}
+const go=(x,y,d)=>{C.x=x;C.y=y;if(d)C.d=Math.min(C.d,d)};
+Object.assign(ACT,{
+ new:()=>{openPanel('new')},pick:a=>addPick(+a),unpick:()=>pick.pop(),
+ make:()=>{const e=lineErr(pick);if(e){toast(e);return}const l=addLine([...pick]);pick=[];openPanel('line',l.id)},
+ line:a=>openPanel('line',+a),lines:()=>openPanel('lines'),
+ buy:a=>{const l=line(sel),T=VT[a];if(S.money<T.c){toast('You cannot afford this.');return}spend(T.c,'build');addVeh(a,l)},
+ sell:a=>{const v=S.vehs.find(v=>v.id==a);if(v)sell(v)},full:()=>{const l=line(sel);l.full=!l.full},
+ close:()=>{const l=line(sel);if(sure!==sel){sure=sel;toast('Press again to close this line and sell its vehicles.');setTimeout(()=>{sure=null},4000);return}sure=null;dropLine(l);openPanel('lines')},
+ find:a=>{const v=S.vehs.find(v=>v.id==a),l=line(v.l),p=route(l.m,stop(l.s[v.from]).i,stop(l.s[v.to]).i);if(p){const q=at(p,v.st==='load'?p.len:v.d);go(q[0],q[1],16)}},
+ borrow:()=>{S.loan+=25000;S.money+=25000},repay:()=>{const n=Math.min(25000,S.loan);S.loan-=n;S.money-=n},
+ reset:()=>{if(sure!=='r'){sure='r';toast('Press again to erase this company and start over.');setTimeout(()=>{sure=null},4000);return}sure=null;newGame();speed=1;C.x=30;C.y=41;openPanel('help')}});
+let sure=null;
+const P={
+ help:()=>`<h2>How to play</h2><p>It is 1900. You own the railway from Taiping to Port Weld and one train. Build it into a network across Perak and Penang.</p>
+ <h3>To open a new route</h3><div class="row"><span><b>Build the way.</b> Choose Railway or Road, tap the start, tap the end, then Build.</span></div><div class="row"><span><b>Add a stop at each end.</b> Each one serves everything within ${R} tiles.</span></div><div class="row"><span><b>Make a line.</b> Open Lines, press New line, and pick the stops in order.</span></div><div class="row"><span><b>Buy vehicles</b> for the line. They load, travel and earn by themselves.</span></div>
+ <h3>What earns money</h3><p>Tin ore goes to docks or the smelter. Refined tin and rubber go to docks. Rice and imported goods go to towns. Passengers go between towns. Longer trips pay more.</p>
+ <h3>Moving around</h3><p>Drag to move, scroll or pinch to zoom, right-drag or twist to turn. Space pauses.</p><p>A good first step: extend the railway from Taiping to Kuala Kangsar.</p><div class="acts">${btn('reset',0,'New game')}</div><small>The game saves itself in this browser. Town sizes and prices are made up for play.</small>`,
+ goals:()=>`<h2>Goals</h2>`+GOALS.map((g,i)=>{const [a,b]=g.f();return `<div class="row"><span><b>${g.t}</b><small>${g.d}</small>${S.goals[i]?'<span class="done">Done</span>':`<small>${Math.floor(Math.max(0,a)).toLocaleString('en')} of ${b.toLocaleString('en')}. Bonus ${$m(g.r)}</small>`}</span></div>`}).join(''),
+ lines:()=>`<h2>Lines</h2>${btn('new',0,'New line','go')}`+(S.lines.map(l=>{const n=S.vehs.filter(v=>v.l===l.id).length,p=l.inc-l.run;return `<div class="row"><span><b>${l.n}</b><small>${MODE[l.m].stop.replace('stop','line').replace('Railway station','Railway').replace('Jetty','Ship')}, ${n} vehicle${n===1?'':'s'}. This year <span class="${p<0?'neg2':'done'}">${$m(p)}</span></small></span>${btn('line',l.id,'Open')}</div>`}).join('')||'<p>No lines yet.</p>'),
+ new:()=>{const m=pick.length?stop(pick[0]).m:null,e=pick.length>1?lineErr(pick):'';return `<h2>New line</h2><p>${pick.length?pick.map(k=>stop(k).n).join(' → '):'Pick stops in the order vehicles should visit them. Tap them here or on the map.'}</p>${e?`<p class="neg2">${e}</p>`:''}<div class="acts">${btn('make',0,'Create line','go',pick.length<2||!!e)}${btn('unpick',0,'Undo last','',!pick.length)}</div>`+(S.stops.filter(s=>!m||s.m===m).map(s=>`<div class="row"><span><b>${s.n}</b><small>${MODE[s.m].stop}</small></span>${btn('pick',s.id,'Add')}</div>`).join('')||'<p>Build some stops first.</p>')},
+ line:()=>{const l=line(sel);if(!l){openPanel('lines');return ''}const vs=S.vehs.filter(v=>v.l===l.id),p=l.inc-l.run,cs=new Set;l.s.forEach((id,k)=>supplies(stop(id)).forEach(c=>{if(dests(l,k,c).length)cs.add(c)}));
+  return `<h2>${l.n}</h2><small>${l.s.map(k=>stop(k).n).join(' → ')}</small><p>This year <b class="${p<0?'neg2':'done'}">${$m(p)}</b>${l.ly?`, last year ${$m(l.ly)}`:''}</p><p>${cs.size?'Cargo on this line: '+[...cs].map(c=>CARGO[c][0].toLowerCase()).join(', ')+'.':'<span class="neg2">No cargo can travel on this line. One stop must supply something that another accepts.</span>'}</p>
+  <h3>Buy a vehicle</h3>`+Object.entries(VT).filter(([k,T])=>T.m===l.m&&T.y<=year()).map(([k,T])=>`<div class="row"><span><b>${T.n}</b><small>${[T.pax?T.pax+' passengers':'',T.f?T.f+' t freight':''].filter(Boolean).join(', ')}. Upkeep ${$m(T.r)} a year</small></span>${btn('buy',k,$m(T.c),'',S.money<T.c)}</div>`).join('')+
+  `<h3>Vehicles</h3>`+(vs.map(v=>`<div class="row"><span><b>${VT[v.t].n}</b><small>${v.st==='load'?'Loading at '+stop(l.s[v.to]).n:v.st==='stuck'?'Stuck. The way is broken':'To '+stop(l.s[v.to]).n}. ${v.c.length?Object.entries(v.c.reduce((a,x)=>(a[x.c]=(a[x.c]||0)+x.q,a),{})).map(([c,q])=>amt(c,q)).join(', '):'Empty'}</small></span><span style="display:flex;gap:6px">${btn('find',v.id,'Find')}${btn('sell',v.id,'Sell')}</span></div>`).join('')||'<p>None yet. Buy one above to start the line.</p>')+
+  `<div class="acts">${btn('full',0,l.full?'Waiting for 70% load: on':'Wait for 70% load: off',l.full?'on':'')}${btn('lines',0,'All lines')}${btn('close',0,'Close line')}</div>`},
+ stop:()=>{const s=stop(sel);if(!s){openPanel(null);return ''}const w=Object.entries(s.w).filter(([c,q])=>q>=1);return `<h2>${s.n}</h2><small>${MODE[s.m].stop}</small><p>${coverText(s.i)}</p><h3>Waiting here</h3>${w.map(([c,q])=>`<div class="row">${amt(c,q)}</div>`).join('')||'<p>Nothing. Cargo shows up once a line with the right vehicle can take it somewhere.</p>'}<h3>Lines</h3>${S.lines.filter(l=>l.s.includes(s.id)).map(l=>`<div class="row"><b>${l.n}</b>${btn('line',l.id,'Open')}</div>`).join('')||'<p>None.</p>'}`},
+ town:()=>{const t=S.towns[sel];return `<h2>${t.n}</h2><p><b>${Math.round(t.pop).toLocaleString('en')}</b> people, growing ${(t.pg*100).toFixed(1)}% a month.</p><p>Accepts passengers, rice and imported goods. Deliver them and the town grows faster.</p>`},
+ ind:()=>{const o=S.inds[sel],k=KIND[o.k];return `<h2>${o.n}</h2>${k.in?`<p>Accepts ${k.in.map(c=>CARGO[c][0].toLowerCase()).join(', ')}.</p>`:''}<p>Supplies ${CARGO[k.out][0].toLowerCase()}.</p><p>Last month: ${Math.round(o.lm[0])} t made, ${Math.round(o.lm[1])} t carried away.</p>${o.k==='smelter'?'<p>Every 10 t of ore becomes 6 t of refined tin.</p>':o.k==='docks'?'<p>The more you export here, the more imported goods arrive.</p>':'<p>Carry away more than half each month and output rises.</p>'}`},
+ fin:()=>{const y=S.yr,inc=Object.values(y.inc).reduce((a,b)=>a+b,0),r=(n,v)=>`<div class="row"><span>${n}</span><b class="${v<0?'neg2':''}">${$m(v)}</b></div>`;return `<h2>Finance</h2><h3>This year so far</h3>${Object.entries(y.inc).filter(([c,v])=>v>0).map(([c,v])=>r(CARGO[c][0],v)).join('')}${r('Upkeep',-y.run)}${r('Loan interest',-y.int)}${r('Operating profit',inc-y.run-y.int)}${r('Spent on building and vehicles',-y.build)}<h3>Bank loan</h3><p>You owe ${$m(S.loan)} of a $300,000 limit, at 6% a year.</p><div class="acts">${btn('borrow',0,'Borrow $25,000','',S.loan>=300000)}${btn('repay',0,'Repay $25,000','',!S.loan||S.money<Math.min(25000,S.loan))}</div>${S.hist.length?'<h3>Past years</h3>'+S.hist.map(h=>r(h.y,h.pr)).join(''):''}<h3>News</h3>${S.log.map(([d,m])=>`<div class="row"><span><small>${fmt(d)}</small>${m}</span></div>`).join('')||'<p>No news yet.</p>'}`},
+ broke:()=>`<h2>The company is bankrupt</h2><p>The bank will not lend any more, and the account has been overdrawn for six months. You ran the company until ${fmt(S.day)}.</p><div class="acts">${btn('reset',0,'Start a new company','go')}</div>`};
+window.broke=()=>openPanel('broke');
+let lastH='';function render(){if(!panel)return;const h=P[panel]();if(!panel||h===lastH&&el('pb').innerHTML)return;const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.dataset&&a.dataset.a;lastH=h;el('pb').innerHTML=h;if(k){const b=[...el('pb').querySelectorAll('button')].find(b=>b.dataset.k===k&&b.dataset.a===v);if(b)b.focus({preventScroll:true})}}
+let tt;window.toast=m=>{const t=el('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4200)};
+const fmt=d=>{const q=dt8(d);return q.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][q.getUTCMonth()]+' '+q.getUTCFullYear()};
+let last=1;function setSpeed(n){if(n)last=n;speed=n;for(const k of [0,1,3,8])el('s'+k).classList.toggle('on',k===n)}
+for(const k of [0,1,3,8])el('s'+k).onclick=()=>setSpeed(k);
+el('zi').onclick=()=>C.d*=.75;el('zo').onclick=()=>C.d*=1.33;el('zr').onclick=()=>C.a+=Math.PI/4;
+/* ---------- Loop ---------- */
+let pt=0,ht=0,press=false;addEventListener('pointerdown',()=>press=true,true);addEventListener('pointerup',()=>setTimeout(()=>press=false,0),true);addEventListener('pointercancel',()=>press=false,true);
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.1,(t-pt)/1000);pt=t;if(speed)advance(dt*speed);if(dirty)redraw();doHover();setCam();drawVehs();placeLabels();ren.render(scene,cam);
+ if(t-ht>400){ht=t;el('money').textContent=$m(S.money);el('money').className=S.money<0?'neg':'';el('date').textContent=fmt(S.day);if(!press)render()}}
+let begun=false;
+function start(d){if(begun)return;begun=true;makeTerrain();let ok=false;const tryLoad=s=>{try{const q=JSON.parse(s);if(q&&q.v===1&&q.road.length===N){S=q;derive();ok=true}}catch(e){}};if(d&&d.s)tryLoad(d.s);if(!ok){try{tryLoad(localStorage.getItem(KEY)||'')}catch(e){}}if(!ok)newGame();
+ try{initScene()}catch(e){el('load').textContent='This game needs WebGL, and this browser has it turned off. Try another browser or device.';return}
+ el('load').remove();size();bindInput();tools();setSpeed(1);if(view.clientWidth<620)C.d=24;C.x=34;C.y=41;if(!ok)openPanel('help');requestAnimationFrame(t=>{pt=t;loop(t)})}
+addEventListener('pagehide',()=>{if(S)save()});
+window.claude?.hot?.snapshot?.(()=>({s:S?dump():null}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+window.dbg={C,tap,setTool,confirmBuild,openPanel,act:(k,a)=>act(k,a),setSpeed};
+}
+</script></body></html>
