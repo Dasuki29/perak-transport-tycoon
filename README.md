@@ -19,6 +19,8 @@ Atau muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk m
 5. Ada lebih satu kereta api? Guna **Double track** antara dua stesen supaya kereta api boleh berselisih. Di landasan tunggal, kereta api menunggu giliran.
 6. Penumpang dan kargo bertukar laluan sendiri di perhentian yang sama, atau antara dua perhentian yang jaraknya 3 petak atau kurang.
 
+Tahap susah (Easy, Normal, Hard) ada dalam **Finance**. Siang dan malam boleh dimatikan dalam **How to play**.
+
 Kalau game perlahan, buka **How to play** dan tukar **Graphics** kepada Simple.
 
 | Kargo | Hantar ke |
