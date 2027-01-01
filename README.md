@@ -16,6 +16,7 @@ Atau muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk m
 2. **Station**, **Road stop** atau **Jetty**: letak satu di setiap hujung. Setiap satu meliputi kawasan 3 petak.
 3. **Lines**, kemudian **New line**: pilih perhentian mengikut turutan.
 4. Beli kenderaan untuk laluan itu.
+5. Ada lebih satu kereta api? Guna **Double track** antara dua stesen supaya kereta api boleh berselisih. Di landasan tunggal, kereta api menunggu giliran.
 
 | Kargo | Hantar ke |
 | --- | --- |
@@ -28,7 +29,6 @@ Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untu
 
 ## Belum ada
 
-- Isyarat kereta api (kereta api masih boleh melepasi satu sama lain)
 - Pertukaran penumpang dan kargo antara laluan
 - Bunyi
 - Simpanan antara peranti (game disimpan dalam browser sahaja)
