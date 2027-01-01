@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Perak transport tycoon</title>
-<meta name="claude:search" content="A playable 3D transport tycoon game set in Perak and Penang from 1900. The player builds roads, railways, stations and jetties, sets up lines, buys trains, carts and ships, and carries tin ore, rubber, rice and passengers for profit while towns grow. Simple low-poly map with a red top bar and white panels. It has a story told through letters in English or Malay. Similar to a transport management or railway simulation game.">
+<meta name="claude:search" content="A playable 3D transport tycoon game set in Penang, Perak and Selangor from 1900. The player builds roads, railways, stations and jetties, sets up lines, buys trains, carts and ships, and carries tin ore, rubber, rice and passengers for profit while towns grow. Simple low-poly map with a red top bar and white panels. It has a story told through letters in English or Malay. Similar to a transport management or railway simulation game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
 :root{--red:#a3241b;--ink:#1b1a17;--paper:#fff;--soft:#f1efe9;--line:#d9d5ca;--go:#1f6b3a;--yel:#ffd23f}
@@ -19,7 +19,7 @@ button.go{background:var(--go);border-color:var(--go);color:#fff}button.on{backg
 #top b{font-size:19px;font-variant-numeric:tabular-nums}#money.neg{background:#fff;color:var(--red);padding:0 6px;border-radius:5px}
 #spd{display:flex;gap:4px}#spd button{min-width:44px;padding:4px 8px}
 #view{position:relative;flex:1;overflow:hidden;touch-action:none}
-#view canvas{display:block;position:absolute;inset:0}
+#view>canvas{display:block;position:absolute;inset:0}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.2;padding:2px 6px;border-radius:5px;background:#fff;color:var(--ink);will-change:transform}
 .lb.i{background:#3a3226;color:#fff}.lb.s{background:var(--yel)}
@@ -46,7 +46,7 @@ button.go{background:var(--go);border-color:var(--go);color:#fff}button.on{backg
 </style></head><body>
 <header id="top"><h1>Perak transport tycoon</h1><b id="money">$0</b><b id="date">1 Jan 1900</b>
 <div id="spd"><button id="s0" aria-label="Pause">II</button><button id="s1">1x</button><button id="s3">3x</button><button id="s8">8x</button></div></header>
-<main id="view"><div id="load">Loading the map of Perak and Penang</div><div id="labels"></div>
+<main id="view"><div id="load">Loading the map</div><div id="labels"></div>
 <div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Rotate map">↻</button></div>
 <div id="ask" hidden></div><div id="toast" role="status" hidden></div>
 <section id="panel" hidden><button id="x" aria-label="Close panel">✕</button><div id="pb"></div></section></main>
@@ -56,14 +56,14 @@ button.go{background:var(--go);border-color:var(--go);color:#fff}button.on{backg
 <script>
 "use strict";
 /* ---------- World data. Tile = about 2 km. x runs east, y runs south. ---------- */
-const W=72,H=94,N=W*H,R=3; // R = how far a stop reaches
+const W=104,H=152,N=W*H,OLDW=72,OLDH=94,R=3; // R = how far a stop reaches
 const D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]],DL=[1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2];
 const SEA=1,RIVER=2,NAV=3;
 const CARGO={pax:['Passengers','',2.2],ore:['Tin ore','t',4.2],tin:['Refined tin','t',9],rubber:['Rubber','t',6.5],rice:['Rice','t',3.4],goods:['Imported goods','t',5]};
-const TOWNS=[['George Town',8,7,12000],['Butterworth',14,8,3000],['Bukit Mertajam',19,10,3200],['Parit Buntar',19,23,2400],['Bagan Serai',22,30,1900],['Taiping',33,38,7500],['Port Weld',27,39,1300],['Kuala Kangsar',44,43,3200],['Sungai Siput',51,40,1400],['Ipoh',52,52,7000],['Batu Gajah',49,60,3000],['Kampar',56,69,4000],['Tapah',61,75,2000],['Teluk Anson',48,84,3600],['Lumut',27,73,1200]];
+const TOWNS=[['George Town',8,7,12000],['Butterworth',14,8,3000],['Bukit Mertajam',19,10,3200],['Parit Buntar',19,23,2400],['Bagan Serai',22,30,1900],['Taiping',33,38,7500],['Port Weld',27,39,1300],['Kuala Kangsar',44,43,3200],['Sungai Siput',51,40,1400],['Ipoh',52,52,7000],['Batu Gajah',49,60,3000],['Kampar',56,69,4000],['Tapah',61,75,2000],['Teluk Anson',48,84,3600],['Lumut',27,73,1200],['Tanjung Malim',76,104,1700],['Kuala Kubu',83,110,2000],['Rawang',79,123,2200],['Kuala Selangor',63,120,1500],['Kuala Lumpur',85,132,9500],['Klang',72,136,3200],['Port Swettenham',70,143,1500],['Kajang',91,142,2400],['Sabak Bernam',46,99,1100],['Slim River',69,94,1100]];
 // kind: produces / accepts
 const KIND={mine:{n:'Tin mine',out:'ore',col:0x8a7a66},smelter:{n:'Tin smelter',in:['ore'],out:'tin',col:0x555a60},docks:{n:'Export docks',in:['ore','tin','rubber'],out:'goods',col:0x7d5a3c},estate:{n:'Rubber estate',out:'rubber',col:0x3f6b35},padi:{n:'Padi fields',out:'rice',col:0xc9b63f}};
-const INDS=[['Kamunting tin mine','mine',33,34,70],['Gopeng tin mine','mine',58,60,85],['Kampar tin mine','mine',59,67,80],['Tronoh tin mine','mine',46,62,75],['Chemor tin mine','mine',54,46,65],['Butterworth smelter','smelter',14,11,0],['Penang docks','docks',8,9,0],['Port Weld docks','docks',25,41,0],['Teluk Anson docks','docks',46,87,0],['Kuala Kangsar rubber estate','estate',41,46,45],['Sungai Siput rubber estate','estate',49,37,45],['Batu Gajah rubber estate','estate',47,57,50],['Krian padi fields','padi',17,26,80],['Bagan Serai padi fields','padi',20,33,80]];
+const INDS=[['Kamunting tin mine','mine',33,34,70],['Gopeng tin mine','mine',58,60,85],['Kampar tin mine','mine',59,67,80],['Tronoh tin mine','mine',46,62,75],['Chemor tin mine','mine',54,46,65],['Butterworth smelter','smelter',14,11,0],['Penang docks','docks',8,9,0],['Port Weld docks','docks',25,41,0],['Teluk Anson docks','docks',46,87,0],['Kuala Kangsar rubber estate','estate',41,46,45],['Sungai Siput rubber estate','estate',49,37,45],['Batu Gajah rubber estate','estate',47,57,50],['Krian padi fields','padi',17,26,80],['Bagan Serai padi fields','padi',20,33,80],['Rawang tin mine','mine',82,125,70],['Ampang tin mine','mine',90,133,80],['Sungai Besi tin mine','mine',86,140,85],['Port Swettenham docks','docks',67,142,0],['Klang rubber estate','estate',75,133,50],['Kajang rubber estate','estate',94,144,50],['Kuala Selangor rubber estate','estate',66,118,45]];
 const VT={
  cart:{n:'Bullock cart',m:'road',y:1900,pax:0,f:6,v:.45,c:600,r:110},
  gharry:{n:'Horse gharry',m:'road',y:1900,pax:8,f:0,v:.65,c:900,r:180},
@@ -86,13 +86,15 @@ const GOALS=[
  {t:'Export refined tin',d:'Take ore to the Butterworth smelter, then deliver 200 t of refined tin to docks.',r:30000,f:()=>[S.del.tin,200]},
  {t:'The trunk line',d:'Run one railway line that stops at both Butterworth and Ipoh, and complete a trip on it.',r:60000,f:()=>[S.trunk,1]},
  {t:'A profitable company',d:'Finish a calendar year with $100,000 profit.',r:50000,f:()=>[S.best,100000]},
- {t:'Change here',d:'Deliver 200 passengers who changed lines on the way, such as from a train to a ferry.',r:20000,f:()=>[S.xf||0,200]}];
+ {t:'Change here',d:'Deliver 200 passengers who changed lines on the way, such as from a train to a ferry.',r:20000,f:()=>[S.xf||0,200]},
+ {t:'South to Kuala Lumpur',d:'Carry 500 passengers to Kuala Lumpur.',r:60000,f:()=>[S.tp[19],500]},
+ {t:'The west coast main line',d:'Run one railway line that stops at both Ipoh and Kuala Lumpur, and complete a trip on it.',r:80000,f:()=>[S.main||0,1]}];
 
 /* ---------- Terrain ---------- */
 const X=i=>i%W,Y=i=>i/W|0,I=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 const lerpPts=(p,y)=>{for(let i=1;i<p.length;i++)if(y<=p[i][0]){const a=p[i-1],b=p[i];return a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0])}return p[p.length-1][1]};
-const COAST=[[0,11],[8,12],[16,13.5],[25,14],[33,15.5],[38,23.5],[44,25],[53,26],[61,25],[69,24],[75,24],[80,28],[86,33],[88,32],[94,37]];
-const PERAK=[[54,0],[47,24],[47,42],[42,52],[42,66],[42,79],[46,85]],MOUTH=[[46,85],[43,89],[38,86],[31,87]],KINTA=[[58,42],[55,51],[52,60],[52,70],[50,79],[46,85]],KRIAN=[[30,19],[21,21],[12,24]];
+const COAST=[[0,11],[8,12],[16,13.5],[25,14],[33,15.5],[38,23.5],[44,25],[53,26],[61,25],[69,24],[75,24],[80,28],[86,33],[88,32],[94,37],[97,39],[104,46],[113,53],[122,60],[130,64],[138,66.5],[141,68],[147,67],[152,70]];
+const PERAK=[[54,0],[47,24],[47,42],[42,52],[42,66],[42,79],[46,85]],MOUTH=[[46,85],[43,89],[38,86],[31,87]],KINTA=[[58,42],[55,51],[52,60],[52,70],[50,79],[46,85]],KRIAN=[[30,19],[21,21],[12,24]],BERNAM=[[82,99],[73,99],[62,96],[50,97],[38,96]],SGOR=[[88,113],[80,116],[72,121],[65,124],[58,123]],KLANG=[[92,127],[88,130],[88,135],[80,139],[73,140],[65,140]];
 const RIV=[],ter=new Uint8Array(N),hv=new Float32Array((W+1)*(H+1)),th=new Float32Array(N);
 const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
 const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,s=u*u*(3-2*u),t=v*v*(3-2*v);return (hash(a,b)*(1-s)+hash(a+1,b)*s)*(1-t)+(hash(a,b+1)*(1-s)+hash(a+1,b+1)*s)*t};
@@ -104,11 +106,11 @@ function makeTerrain(){
   ter[I(x,y)]=x+.5<c&&!isl?SEA:0}
  const carve=(p,k,w)=>{const tr=[];RIV.push([tr,w]);for(let j=1;j<p.length;j++){let [x,y]=p[j-1];const [a,b]=p[j];for(;;){if(inb(x,y)&&ter[I(x,y)]!==SEA)ter[I(x,y)]=k;if(!tr.length||tr[tr.length-1][0]!==x||tr[tr.length-1][1]!==y)tr.push([x,y]);if(x===a&&y===b)break;
    const dx=a-x,dy=b-y;if(Math.abs(dx)>=Math.abs(dy)){x+=Math.sign(dx);if(hash(x,y)*Math.abs(dx)<Math.abs(dy))y+=Math.sign(dy)}else{y+=Math.sign(dy);if(hash(x,y)*Math.abs(dy)<Math.abs(dx))x+=Math.sign(dx)}}}};
- carve(PERAK,RIVER,.62);carve(KINTA,RIVER,.5);carve(KRIAN,RIVER,.5);carve(MOUTH,NAV,1);
- const RG=[[[[38,4],[38,36]],2.6,3.6],[[[38,49],[35,57]],2.4,2.4],[[[66,0],[68,45],[71,93]],5.5,6.5],[[[47,47],[46,56]],1.3,1.5],[[[5,9],[5,13]],1.2,1.6]];
+ carve(PERAK,RIVER,.62);carve(KINTA,RIVER,.5);carve(KRIAN,RIVER,.5);carve(MOUTH,NAV,1);carve(BERNAM,RIVER,.6);carve(SGOR,RIVER,.55);carve(KLANG,RIVER,.55);
+ const RG=[[[[38,4],[38,36]],2.6,3.6],[[[38,49],[35,57]],2.4,2.4],[[[66,0],[68,45],[70,74],[80,92],[90,102],[95,113],[98,126],[101,140],[104,152]],5.5,6.5],[[[84,0],[88,45],[92,84]],11,4.5],[[[47,47],[46,56]],1.3,1.5],[[[5,9],[5,13]],1.2,1.6]];
  for(let y=0;y<=H;y++)for(let x=0;x<=W;x++){let s=0,rv=0;for(const [a,b] of [[0,0],[-1,0],[0,-1],[-1,-1]])if(!inb(x+a,y+b)){if(x+a<11)s++}else if(ter[I(x+a,y+b)]===SEA)s++;else if(ter[I(x+a,y+b)])rv=1;if(s===0&&!inb(x,y)&&!inb(x-1,y-1)&&!inb(x-1,y)&&!inb(x,y-1))s=4;
   let h=.14+noise(x*.35,y*.35)*.28;for(const [p,w,k] of RG){const d=dpoly(x,y,p);h+=k*Math.exp(-d*d/(w*w))*(.65+.7*noise(x*.6+9,y*.6))}
-  h*=.25+.75*Math.min(1,Math.min(dpoly(x,y,PERAK),dpoly(x,y,KINTA))/3);
+  h*=.25+.75*Math.min(1,Math.min(dpoly(x,y,PERAK),dpoly(x,y,KINTA),dpoly(x,y,KLANG),dpoly(x,y,SGOR),dpoly(x,y,BERNAM))/3);
   const tot=[[0,0],[-1,0],[0,-1],[-1,-1]].filter(([a,b])=>inb(x+a,y+b)).length;hv[y*(W+1)+x]=s>=tot&&tot?-.5:s?.06:rv?.1:Math.max(.1,h)}
  for(let i=0;i<N;i++)th[i]=ground(X(i)+.5,Y(i)+.5)}
 function ground(x,y){x=Math.max(0,Math.min(W-.001,x));y=Math.max(0,Math.min(H-.001,y));const a=x|0,b=y|0,u=x-a,v=y-b,q=b*(W+1)+a;return (hv[q]*(1-u)+hv[q+1]*u)*(1-v)+(hv[q+W+1]*(1-u)+hv[q+W+2]*u)*v}
@@ -118,16 +120,21 @@ let S,netV=1,paths=new Map(),bld=new Uint8Array(N),stopAt=new Map(),dirty=true,u
 const indTiles=o=>[I(o.x,o.y),I(o.x+1,o.y),I(o.x,o.y+1),I(o.x+1,o.y+1)];
 const water=i=>ter[i]===SEA||ter[i]===NAV;
 function derive(){bld.fill(0);S.inds.forEach(o=>indTiles(o).forEach(i=>bld[i]=2));S.towns.forEach(t=>t.b.forEach(i=>bld[i]=1));stopAt.clear();S.stops.forEach(s=>stopAt.set(s.i,s));cleanSig();netV++;paths.clear();dirty=true}
+// Add any towns and industries the save does not have yet
+function settleMap(){
+ for(let id=S.towns.length;id<TOWNS.length;id++){const [n,x,y,p]=TOWNS[id],t={id,n,x,y,pop:p,b:[],got:0,pg:0};S.towns.push(t);if(S.tp[id]==null)S.tp[id]=0;
+  for(const [dx,dy] of D.filter((_,i)=>i%2===0))for(let k=0;k<2;k++){const a=[t.x+dx*k,t.y+dy*k],b=[t.x+dx*(k+1),t.y+dy*(k+1)];if(!inb(...b)||ter[I(...a)]||ter[I(...b)])break;link('road',I(...a),I(...b))}}
+ derive();
+ for(let id=S.inds.length;id<INDS.length;id++){const [n,k,x,y,p]=INDS[id];let best=null,bd=99;for(let yy=y-5;yy<=y+5;yy++)for(let xx=x-5;xx<=x+5;xx++){if(!inb(xx+1,yy+1)||!inb(xx,yy))continue;const o={x:xx,y:yy},ts=indTiles(o);if(ts.some(i=>ter[i]||S.road[i]||S.rail[i]||bld[i]||stopAt.has(i)))continue;
+   if(k==='docks'&&!ts.some(i=>D.some(([a,b])=>inb(X(i)+a,Y(i)+b)&&water(I(X(i)+a,Y(i)+b)))))continue;const d=Math.hypot(xx-x,yy-y);if(d<bd){bd=d;best=o}}
+  S.inds.push({id,n,k,x:best.x,y:best.y,p,stock:0,made:0,took:0,lm:[0,0],ex:0});indTiles(best).forEach(i=>bld[i]=2)}
+ derive();S.towns.forEach(fillTown);derive()}
+// Saves from the smaller Perak map number their tiles differently
+function grow(q){const m=i=>(i/OLDW|0)*W+i%OLDW,big=a=>{const o=new Array(N).fill(0);(a||[]).forEach((v,i)=>{if(v)o[m(i)]=v});return o};q.road=big(q.road);q.rail=big(q.rail);q.sig=big(q.sig);q.towns.forEach(t=>t.b=t.b.map(m));q.stops.forEach(s=>{s.i=m(s.i);(s.q||[]).forEach(e=>e.fi=m(e.fi))});q.vehs.forEach(v=>{if(v.ti!=null)v.ti=m(v.ti);v.c.forEach(e=>{if(e.fi!=null)e.fi=m(e.fi);if(e.bi!=null)e.bi=m(e.bi)})})}
 function newGame(){
  const zero=()=>Object.fromEntries(Object.keys(CARGO).map(c=>[c,0]));
  S={v:1,diff:'normal',money:90000,loan:0,day:0,road:new Array(N).fill(0),rail:new Array(N).fill(0),sig:new Array(N).fill(0),towns:[],inds:[],stops:[],lines:[],vehs:[],id:1,del:zero(),tp:TOWNS.map(()=>0),trunk:0,best:0,goals:GOALS.map(()=>0),yr:{inc:zero(),run:0,build:0,int:0,other:0},hist:[],bad:0,ev:null,price:1,log:[]};
- S.towns=TOWNS.map(([n,x,y,p],id)=>({id,n,x,y,pop:p,b:[],got:0,pg:0}));
- for(const t of S.towns)for(const [dx,dy] of D.filter((_,i)=>i%2===0))for(let k=0;k<2;k++){const a=[t.x+dx*k,t.y+dy*k],b=[t.x+dx*(k+1),t.y+dy*(k+1)];if(!inb(...b)||ter[I(...b)])break;link('road',I(...a),I(...b))}
- const used=new Set();
- INDS.forEach(([n,k,x,y,p],id)=>{let best=null,bd=99;for(let yy=y-5;yy<=y+5;yy++)for(let xx=x-5;xx<=x+5;xx++){if(!inb(xx+1,yy+1)||!inb(xx,yy))continue;const o={x:xx,y:yy},ts=indTiles(o);if(ts.some(i=>ter[i]||S.road[i]||used.has(i)))continue;
-   if(k==='docks'&&!ts.some(i=>D.some(([a,b])=>inb(X(i)+a,Y(i)+b)&&water(I(X(i)+a,Y(i)+b)))))continue;const d=Math.hypot(xx-x,yy-y);if(d<bd){bd=d;best=o}}
-  S.inds.push({id,n,k,x:best.x,y:best.y,p,stock:0,made:0,took:0,lm:[0,0],ex:0});indTiles(best).forEach(i=>used.add(i))});
- derive();S.towns.forEach(fillTown);derive();
+ settleMap();
  // The Taiping - Port Weld railway already exists (it opened in 1885).
  const a=freeNear(33,40),b=freeNear(27,41),p=plan('rail',a,b);if(p){apply('rail',p.path)}
  const s1=addStop('rail',a),s2=addStop('rail',b);derive();const l=addLine([s1.id,s2.id]);addVeh('mixed',l);S.yr.build=0;undo=null}
@@ -182,7 +189,7 @@ function at(p,d){d=Math.max(0,Math.min(p.len,d));let a=0,b=p.cum.length-1;while(
 
 /* ---------- Stops, lines, vehicles ---------- */
 const near=(i,o,w=1)=>{const x=X(i),y=Y(i);return x>=o.x-R&&x<=o.x+w-1+R&&y>=o.y-R&&y<=o.y+w-1+R};
-function cover(i){const L=landOf({i}),on=o=>landOf({i:I(o.x,o.y)})===L,t=S.towns.filter(t=>near(i,t)&&on(t)).map(t=>t.id),n=S.inds.filter(o=>near(i,o,2)&&on(o)).map(o=>o.id);return {t,n}}
+function cover(i){const L=landOf({i}),on=o=>landOf({i:I(o.x,o.y)})===L,mid=S.towns.filter(t=>near(i,t)&&on(t)),t=(mid.length?mid:S.towns.filter(t=>on(t)&&Math.abs(t.x-X(i))<12&&Math.abs(t.y-Y(i))<12&&t.b.some(b=>Math.abs(X(b)-X(i))<=2&&Math.abs(Y(b)-Y(i))<=2))).map(t=>t.id),n=S.inds.filter(o=>near(i,o,2)&&on(o)).map(o=>o.id);return {t,n}}
 function stopCheck(m,i){if(stopAt.has(i))return 'There is already a stop here.';if(m==='water'){if(!water(i))return 'A jetty goes on a water tile beside land.';if(!D.some(([a,b])=>inb(X(i)+a,Y(i)+b)&&!ter[I(X(i)+a,Y(i)+b)]))return 'A jetty must touch land.';return ''}
  if(ter[i])return 'Stops need dry land.';const e=canBuild(m,i);if(e)return e;if(S[m==='rail'?'road':'rail'][i])return m==='rail'?'A road is on this tile. Pick one beside it.':'A railway is on this tile. Pick one beside it.';return ''}
 function addStop(m,i){const c=cover(i),base=c.t.length?S.towns[c.t.sort((a,b)=>Math.hypot(S.towns[a].x-X(i),S.towns[a].y-Y(i))-Math.hypot(S.towns[b].x-X(i),S.towns[b].y-Y(i)))[0]].n:c.n.length?S.inds[c.n[0]].n:'Halt';let n=base,k=2;while(S.stops.some(s=>s.n===n&&s.m===m))n=base+' '+k++;
@@ -220,7 +227,7 @@ function arrive(v,l){const s=stop(l.s[v.to]);let inc=0;const keep=[];for(const x
   inc+=pay;S.yr.inc[x.c]+=pay;S.del[x.c]+=x.q;const sum=x.lg.reduce((a,g)=>a+g[1],0);for(const [id,g] of x.lg){const q=line(id);if(q)q.inc+=pay*g/sum}
   if(x.lg.length>1)S.xf=(S.xf||0)+(x.c==='pax'?x.q:0);
   const t=x.g;if(t[0]==='t'){const n=+t.slice(1);if(x.c==='pax'){S.tp[n]+=x.q;S.towns[n].got+=x.q}else S.towns[n].got+=x.q*2.5}else{const o=S.inds[+t.slice(1)];o.k==='smelter'?o.stock+=x.q*.6:o.ex+=x.q}}
- v.c=keep;if(inc){S.money+=inc;if(S.st&&S.st.share)spend(inc*.1,'run');v.inc+=inc;if(window.pop)pop(s,inc);if(l.m==='rail'){const ts=new Set(l.s.flatMap(k=>stop(k).t));if(ts.has(1)&&ts.has(9))S.trunk=1}}}
+ v.c=keep;if(inc){S.money+=inc;if(S.st&&S.st.share)spend(inc*.1,'run');v.inc+=inc;if(window.pop)pop(s,inc);if(l.m==='rail'){const ts=new Set(l.s.flatMap(k=>stop(k).t));if(ts.has(1)&&ts.has(9))S.trunk=1;if(ts.has(9)&&ts.has(19))S.main=1}}}
 function take(v,l){const s=stop(l.s[v.to]);s.last=S.day;if(!s.q.length)return;network();
  for(const k of [0,1]){let sp=(k?VT[v.t].f:VT[v.t].pax)-load(v,!k);if(sp<1)continue;const es=(ED[k].get(s.id)||[]).filter(e=>e.l===l.id);if(!es.length)continue;
   for(const e of s.q.filter(e=>cls(e.c)===k&&e.q>=1).sort((a,b)=>b.q-a.q)){if(sp<1)break;const m=NX[k].get(e.to),me=m&&m.get(s.id);if(!me)continue;let best=null,bc=1e9;for(const g of es){const r=m.get(g.b);if(r&&r.c<me.c&&g.c+r.c<bc){bc=g.c+r.c;best=g.b}}if(best==null||bc>me.c*1.3+20)continue;
@@ -260,6 +267,7 @@ function daily(){
 function monthly(d){const m=d.getUTCMonth();
  for(const o of S.inds){o.lm=[o.made,o.took];if(['mine','estate','padi'].includes(o.k)&&o.made&&o.took/o.made>.5&&o.p<300)o.p*=1.015;o.made=o.took=0;o.lastEx=o.ex;o.ex=0}
  for(const t of S.towns){const g=Math.min(.018,.0004+t.got/t.pop*.09);t.pg=g;t.pop*=1+g;t.got=0;fillTown(t)}
+ for(const s of S.stops)if(!s.t.length)s.t=cover(s.i).t;
  const it=S.loan*.06/12;spend(it,'int');
  if(!S.ev){const r=Math.random();if((m>=9||m===0)&&r<.22){const c=[5,7,9,10,13,3];const t=c[Math.random()*c.length|0];S.ev={k:'flood',t,end:S.day+35};say('Monsoon flood near '+S.towns[t].n+'. Vehicles there move slowly.')}
   else if(r>.96){S.ev={k:'boom',end:S.day+150};S.price=1.5;say('Tin boom. Tin and ore pay 50% more for five months.')}else if(r>.93){S.ev={k:'slump',end:S.day+120};S.price=.7;say('Tin slump. Tin and ore pay 30% less for four months.')}}
@@ -290,6 +298,7 @@ const FAC={r:['Residency','Pejabat Residen'],k:['Rakyat','Rakyat'],t:['Towkays',
 const on=(y,m=0,d=1)=>(Date.UTC(y,m,d)-T0)/DAY;
 const setEv=e=>{S.price=1;S.ev=e};
 const TASK={
+ kl:{t:['Carry 400 passengers to Kuala Lumpur','Bawa 400 penumpang ke Kuala Lumpur'],v:()=>S.tp[19],n:400,days:1800,ok:{$:45000,r:12,t:6},no:{r:-12}},
  kk:{t:['Carry 300 passengers to Kuala Kangsar','Bawa 300 penumpang ke Kuala Kangsar'],v:()=>S.tp[7],n:300,days:900,ok:{$:15000,r:12,k:4},no:{r:-15}},
  ore:{t:['Deliver 500 t of tin ore','Hantar 500 t bijih timah'],v:()=>S.del.ore,n:500,days:750,ok:{$:25000,t:14},no:{t:-14}},
  rice:{t:['Deliver 120 t of rice to any town','Hantar 120 t beras ke mana-mana bandar'],v:()=>S.del.rice,n:120,days:420,ok:{$:6000,k:12},no:{k:-10}}};
@@ -321,6 +330,11 @@ const TALE=[
  hi:['Chinese miners and mine owners produced most of Perak’s tin in this period, before European dredging companies grew after 1912.','Pelombong dan pemilik lombong Cina menghasilkan sebahagian besar timah Perak pada zaman ini, sebelum syarikat kapal korek Eropah berkembang selepas 1912.'],
  ch:[{a:['Shake on it','Setuju'],t:4,task:'ore',re:['He pours the tea himself. “Good. Now I will worry, and you will work.”','Dia sendiri menuang teh. “Bagus. Sekarang saya yang risau, tuan yang bekerja.”']},
   {a:['No promises. He can pay like everyone else','Tiada janji. Bayar macam orang lain'],t:-7,k:2,re:['He laughs, but he does not refill your cup.','Dia ketawa, tetapi tidak menuang teh tuan lagi.']}]},
+{id:'south',at:on(1904,1,16),who:'lim',ti:['The road to Kuala Lumpur','Jalan ke Kuala Lumpur'],
+ tx:['My cousin has a mine at Ampang. Twenty years ago Kuala Lumpur was mud and attap. Now it has electric lamps, and it thinks it is better than Ipoh.\n\nThe government trains already go there. If yours went too, my ore would have a choice. So would my cousin, which would annoy him greatly.','Sepupu saya ada lombong di Ampang. Dua puluh tahun dulu, Kuala Lumpur cuma lumpur dan atap. Sekarang ada lampu elektrik, dan dia rasa dia lebih hebat daripada Ipoh.\n\nKereta api kerajaan sudah sampai ke sana. Kalau kereta api tuan pun sampai, bijih saya ada pilihan. Sepupu saya pun ada pilihan, dan itu pasti menyakitkan hatinya.'],
+ hi:['The government lines of Perak and Selangor were joined up in 1903. Kuala Lumpur had been the capital of the Federated Malay States since 1896.','Landasan kerajaan Perak dan Selangor bersambung pada 1903. Kuala Lumpur menjadi ibu negeri Negeri-Negeri Melayu Bersekutu sejak 1896.'],
+ ch:[{a:['Take his money and promise to reach Kuala Lumpur','Terima wangnya dan janji sampai ke Kuala Lumpur'],$:30000,t:6,task:'kl',re:['He counts out the notes twice. “Five years,” he says. “I am a patient man when I am being paid to be.”','Dia mengira wang itu dua kali. “Lima tahun,” katanya. “Saya penyabar, kalau dibayar untuk bersabar.”']},
+  {a:['Perak first. Kuala Lumpur can wait','Perak dulu. Kuala Lumpur boleh tunggu'],k:5,t:-4,re:['He sighs. “My cousin will be unbearable at New Year.”','Dia mengeluh. “Masa Tahun Baru nanti, sepupu saya pasti berlagak.”']}]},
 {id:'school',at:on(1905,0,12),who:'zain',ti:['Who gets to ride to school','Siapa dapat naik ke sekolah'],
  tx:['A fine new college has opened at Kuala Kangsar for the sons of rajas and chiefs. Mr Hartley wants them to ride free.\n\nMy pupils walk two hours through wet padi. They are clever too, though nobody will build them a college.','Sebuah kolej baru yang indah dibuka di Kuala Kangsar untuk anak raja dan orang besar. Tuan Hartley mahu mereka naik percuma.\n\nMurid saya berjalan dua jam meredah sawah. Mereka pun pandai, cuma tiada siapa akan membina kolej untuk mereka.'],
  hi:['The Malay College at Kuala Kangsar opened in 1905, at first mainly for boys from royal and noble families.','Kolej Melayu Kuala Kangsar dibuka pada 1905, pada mulanya terutama untuk anak lelaki kerabat diraja dan bangsawan.'],
@@ -399,23 +413,24 @@ function model(parts){const p=[],n=[],c=[];for(const [geo,col,x,y,z,sx,sy,sz,rx=
 function inst(name,geo,max,o={}){const q=new THREE.InstancedMesh(geo,o.mat||new THREE.MeshLambertMaterial({vertexColors:!!geo.attributes.color}),max);q.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);q.count=0;q.frustumCulled=false;q.castShadow=!o.flat;q.receiveShadow=!o.glow;scene.add(q);G[name]=q}
 function put(q,x,y,z,sx,sy,sz,ry=0,rx=0,col=0xffffff){if(q.count>=q.instanceMatrix.count)return;E.set(rx,ry,0,'YXZ');Q.setFromEuler(E);M4.compose(V(x,y,z),Q,V(sx,sy,sz));q.setMatrixAt(q.count,M4);q.setColorAt(q.count,TC.setHex(col));q.count++}
 function done(...a){a.forEach(k=>{G[k].instanceMatrix.needsUpdate=true;G[k].instanceColor.needsUpdate=true})}
+const BS=26,BX=Math.ceil(W/BS),BY=Math.ceil(H/BS),TRK=[...Array(BX*BY).keys()].map(k=>'tr'+k);
 const W0=0xffffff,DK=0x3a332c,WOOD=0x8a6440,RED=0xa3241b,CREAM=0xf0e6d0;
 function models(){
  const gb=gable(),b=BOX,c8=cyl(),c6=cyl(.5,.5,6);
- inst('tree',model([[c6,0x6b5a45,0,.2,0,.09,.5,.09],[ball(),0xffffff,0,.62,0,.8,.5,.8],[ball(),0xe2eed8,.16,.84,.08,.5,.38,.5,0,1]]),6500);
+ const treeG=model([[c6,0x6b5a45,0,.2,0,.09,.5,.09],[ball(),0xffffff,0,.62,0,.8,.5,.8],[ball(),0xe2eed8,.16,.84,.08,.5,.38,.5,0,1]]);for(let k=0;k<BX*BY;k++)inst('tr'+k,treeG,1400);inst('tree',treeG,900);
  const fr=[];for(let k=0;k<7;k++){const a=k*.9;fr.push([b,0x5f9a45,Math.sin(a)*.2,1-.03,Math.cos(a)*.2,.1,.02,.42,.35,a,0])}
- inst('palm',model([[cyl(.35,.6,5),0x9c8560,0,.5,0,.07,1,.07],...fr]),900);
+ inst('palm',model([[cyl(.35,.6,5),0x9c8560,0,.5,0,.07,1,.07],...fr]),1800);
  inst('plot',model([[b,0xffffff,0,0,0,.94,.05,.94]]),900,{flat:1});
  // A shophouse: covered five-foot way, shutters, tiled roof
- inst('shop',model([[b,W0,0,.3,-.04,.84,.6,.62],[b,DK,0,.11,.275,.7,.2,.02],[b,W0,0,.24,.34,.84,.05,.16],[b,W0,-.38,.11,.39,.06,.22,.05],[b,W0,0,.11,.39,.06,.22,.05],[b,W0,.38,.11,.39,.06,.22,.05],[b,0x3f6f68,-.2,.42,.275,.2,.2,.03],[b,0x3f6f68,.2,.42,.275,.2,.2,.03],[gb,0xb0533a,0,.6,-.04,.7,.24,.92,0,Math.PI/2]]),900);
+ inst('shop',model([[b,W0,0,.3,-.04,.84,.6,.62],[b,DK,0,.11,.275,.7,.2,.02],[b,W0,0,.24,.34,.84,.05,.16],[b,W0,-.38,.11,.39,.06,.22,.05],[b,W0,0,.11,.39,.06,.22,.05],[b,W0,.38,.11,.39,.06,.22,.05],[b,0x3f6f68,-.2,.42,.275,.2,.2,.03],[b,0x3f6f68,.2,.42,.275,.2,.2,.03],[gb,0xb0533a,0,.6,-.04,.7,.24,.92,0,Math.PI/2]]),1500);
  // A kampung house on stilts
- inst('kpg',model([[b,DK,-.26,.08,-.2,.05,.16,.05],[b,DK,.26,.08,-.2,.05,.16,.05],[b,DK,-.26,.08,.2,.05,.16,.05],[b,DK,.26,.08,.2,.05,.16,.05],[b,W0,0,.28,0,.62,.26,.5],[b,DK,0,.27,.255,.12,.18,.02],[b,0x6a4a30,0,.08,.33,.14,.05,.2,.5],[b,0x3d5a58,-.2,.3,.255,.12,.1,.02],[b,0x3d5a58,.2,.3,.255,.12,.1,.02],[gb,0x8a6a48,0,.4,0,.74,.34,.84,0,Math.PI/2]]),900);
+ inst('kpg',model([[b,DK,-.26,.08,-.2,.05,.16,.05],[b,DK,.26,.08,-.2,.05,.16,.05],[b,DK,-.26,.08,.2,.05,.16,.05],[b,DK,.26,.08,.2,.05,.16,.05],[b,W0,0,.28,0,.62,.26,.5],[b,DK,0,.27,.255,.12,.18,.02],[b,0x6a4a30,0,.08,.33,.14,.05,.2,.5],[b,0x3d5a58,-.2,.3,.255,.12,.1,.02],[b,0x3d5a58,.2,.3,.255,.12,.1,.02],[gb,0x8a6a48,0,.4,0,.74,.34,.84,0,Math.PI/2]]),1200);
  const mn=(x,z)=>[[c8,CREAM,x,.42,z,.1,.84,.1],[ball(1),0xd9a92e,x,.88,z,.14,.16,.14]];
- inst('mosque',model([[b,CREAM,0,.2,0,.7,.4,.6],[b,0x4b6b60,-.2,.2,.305,.1,.22,.02],[b,0x4b6b60,0,.2,.305,.12,.26,.02],[b,0x4b6b60,.2,.2,.305,.1,.22,.02],[c8,CREAM,0,.46,0,.42,.14,.42],[new THREE.SphereGeometry(.5,12,8),0xd9a92e,0,.56,0,.46,.5,.46],[cone(6),0xd9a92e,0,.86,0,.05,.16,.05],...mn(-.38,-.3),...mn(.38,-.3),...mn(-.38,.3),...mn(.38,.3)]),20);
+ inst('mosque',model([[b,CREAM,0,.2,0,.7,.4,.6],[b,0x4b6b60,-.2,.2,.305,.1,.22,.02],[b,0x4b6b60,0,.2,.305,.12,.26,.02],[b,0x4b6b60,.2,.2,.305,.1,.22,.02],[c8,CREAM,0,.46,0,.42,.14,.42],[new THREE.SphereGeometry(.5,12,8),0xd9a92e,0,.56,0,.46,.5,.46],[cone(6),0xd9a92e,0,.86,0,.05,.16,.05],...mn(-.38,-.3),...mn(.38,-.3),...mn(-.38,.3),...mn(.38,.3)]),40);
  inst('tower',model([[cyl(.4,.5,8),CREAM,0,.55,0,.42,1.1,.42],[cyl(.5,.5,8),0x9a4a34,0,.36,0,.5,.05,.5],[cyl(.5,.5,8),0x9a4a34,0,.72,0,.46,.05,.46],[b,0x2c2c2c,0,.95,0,.38,.14,.1],[b,0x2c2c2c,0,.95,0,.1,.14,.38],[cone(8),0x9a4a34,0,1.24,0,.52,.3,.52]]),6);
- inst('box',BOX,2500);inst('gab',gb,400);inst('cyl',cyl(.42,.5,8),200);inst('road',BOX,9000,{flat:1});
+ inst('box',BOX,2500);inst('gab',gb,400);inst('cyl',cyl(.42,.5,8),200);inst('road',BOX,14000,{flat:1});
  const sl=[];for(let k=0;k<4;k++)sl.push([b,0x54402e,0,.035,-.375+k*.25,.34,.03,.09]);
- inst('trk',model([[b,0x9a8f7e,0,0,0,.42,.05,1],...sl,[b,0x4a4a4e,-.1,.065,0,.03,.035,1],[b,0x4a4a4e,.1,.065,0,.03,.035,1]]),9000,{flat:1});
+ inst('trk',model([[b,0x9a8f7e,0,0,0,.42,.05,1],...sl,[b,0x4a4a4e,-.1,.065,0,.03,.035,1],[b,0x4a4a4e,.1,.065,0,.03,.035,1]]),14000,{flat:1});
  inst('girder',model([[b,0x7d2b22,-.24,.12,0,.04,.22,1],[b,0x7d2b22,.24,.12,0,.04,.22,1],[b,0x6e6a62,0,-.12,0,.5,.1,1],[b,0x8f897c,0,-.3,0,.36,.4,.16]]),900);
  // Vehicles
  const wh=(x,z,r=.1)=>[c8,0x1c1c1c,x,r/2,z,r,.03,r,0,0,Math.PI/2],whs=(zs,w=.11,r)=>zs.flatMap(z=>[wh(-w,z,r),wh(w,z,r)]);
@@ -434,21 +449,21 @@ function models(){
  // Limestone hills of the Kinta valley, waiting passengers, freight, lit windows, and clouds that only cast shade
  inst('karst',model([[cyl(.34,.5,7),0xcfcabb,0,.5,0,.86,1.1,.8,0,.3],[cyl(.3,.46,6),0xb9b4a4,.24,.34,.16,.55,.8,.55,0,1],[cyl(.3,.5,6),0xddd8ca,-.24,.4,-.12,.5,.9,.5,0,2],[ball(),0x4c8442,0,1.07,0,.7,.36,.66],[ball(),0x5b9349,.25,.76,.17,.42,.26,.42],[ball(),0x417a3c,-.25,.88,-.12,.4,.26,.4],[ball(),0x4c8442,.3,.1,-.28,.5,.34,.5],[ball(),0x417a3c,-.3,.1,.3,.5,.34,.5]]),60);
  inst('man',model([[c6,0xffffff,0,.07,0,.055,.12,.045],[ball(),0x9a6a48,0,.155,0,.05,.055,.05],[c6,0x2e2a26,0,.185,0,.05,.02,.05]]),700);inst('crate',model([[b,0xa37a4a,0,.05,0,.11,.1,.11],[b,0x7d5a34,0,.05,0,.115,.02,.115]]),400);
- inst('win',BOX,1500,{mat:new THREE.MeshBasicMaterial({transparent:true,opacity:0}),flat:1,glow:1});
- inst('cloud',ball(1),40,{mat:new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})});G.cloud.receiveShadow=false;
+ inst('win',BOX,3600,{mat:new THREE.MeshBasicMaterial({transparent:true,opacity:0}),flat:1,glow:1});
+ inst('cloud',ball(1),70,{mat:new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})});G.cloud.receiveShadow=false;
  inst('smoke',ball(1),260,{mat:new THREE.MeshLambertMaterial({transparent:true,opacity:.5,depthWrite:false}),flat:1,glow:1})}
 function rippleTex(){const n=128,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),d=x.createImageData(n,n),h=(i,j)=>{let s=0;for(const [a,b,w] of [[1,2,.6],[3,-1,.4],[-2,4,.35],[5,3,.22],[-4,-6,.18]])s+=Math.sin((a*i+b*j)*2*Math.PI/n+a*b)*w;return s};
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(j*n+i)*4,dx=h(i+1,j)-h(i-1,j),dy=h(i,j+1)-h(i,j-1);d.data[k]=128+dx*150;d.data[k+1]=128+dy*150;d.data[k+2]=255;d.data[k+3]=255}x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 function grassTex(){const n=256,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#f4f4f0';x.fillRect(0,0,n,n);for(let k=0;k<5200;k++){const a=hash(k,1)*n,b=hash(k,2)*n,l=hash(k,3);x.fillStyle=l>.5?'rgba(255,255,240,.35)':'rgba(70,90,50,.13)';x.fillRect(a,b,1+l*2.4,1+hash(k,4)*2.4)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
-const isKarst=(x,y)=>x>=54&&x<=62&&y>=44&&y<=69&&hash(x*7,y*3)<.1&&th[I(x,y)]<1.6;
+const isKarst=(x,y)=>x>=85&&x<=87&&y>=126&&y<=128||x>=54&&x<=62&&y>=44&&y<=69&&hash(x*7,y*3)<.1&&th[I(x,y)]<1.6;
 // Light through the day: mostly daytime, then dusk, a moonlit night that stays readable, and dawn
 const SKY=[[0,0xc4dfe0,0xffecc4,.72,0xe6f3ff,.62],[.58,0xc4dfe0,0xffecc4,.72,0xe6f3ff,.62],[.68,0xe2a983,0xff9c55,.66,0xd9c0c8,.5],[.76,0x33466a,0x9fb6f0,.46,0x93a8de,.68],[.9,0x33466a,0x9fb6f0,.46,0x93a8de,.68],[.96,0xe7bfa6,0xffbd85,.6,0xdccfd6,.55],[1,0xc4dfe0,0xffecc4,.72,0xe6f3ff,.62]],cA=new THREE.Color,cB=new THREE.Color;
 function daylight(dt){if(dayOn&&!calm&&speed>0)clock=(clock+dt/210)%1;const u=dayOn&&!calm?clock:0;let k=1;while(SKY[k][0]<u)k++;const a=SKY[k-1],b=SKY[k],f=(u-a[0])/(b[0]-a[0]||1),mix=(i,o)=>o.copy(cA.setHex(a[i])).lerp(cB.setHex(b[i]),f);mix(1,scene.background);scene.fog.color.copy(scene.background);mix(2,sun.color);sun.intensity=a[3]+(b[3]-a[3])*f;mix(4,hemi.color);hemi.intensity=a[5]+(b[5]-a[5])*f;
  nightF=u<.66||u>.97?0:Math.min(1,(u-.66)/.07,(.97-u)/.04);G.win.visible=nightF>.05;G.win.material.opacity=nightF;foam.material.opacity=.34+Math.sin(performance.now()*.0012)*.14;
- G.cloud.visible=hi&&nightF<.5;if(G.cloud.visible){G.cloud.count=0;const t=performance.now()*.00016*(calm?0:1);for(let i=0;i<9;i++){const x=((hash(i,5)*120+t*9)%120)-20,z=hash(i,8)*H,w=5+hash(i,2)*5;for(let j=0;j<4;j++)put(G.cloud,x+(hash(i,j)-.5)*w,17,z+(hash(j,i)-.5)*w*.6,w*(.5+hash(j,i+3)*.4),.6,w*(.35+hash(i+3,j)*.3))}done('cloud')}}
+ G.cloud.visible=hi&&nightF<.5&&C.d<42;if(G.cloud.visible){G.cloud.count=0;const t=performance.now()*.00016*(calm?0:1);for(let i=0;i<15;i++){const x=((hash(i,5)*150+t*9)%150)-20,z=hash(i,8)*H,w=5+hash(i,2)*5;for(let j=0;j<4;j++)put(G.cloud,x+(hash(i,j)-.5)*w,17,z+(hash(j,i)-.5)*w*.6,w*(.5+hash(j,i+3)*.4),.6,w*(.35+hash(i+3,j)*.3))}done('cloud')}}
 function initScene(){
  ren=new THREE.WebGLRenderer({antialias:true});view.prepend(ren.domElement);ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
- scene=new THREE.Scene;scene.background=new THREE.Color(0xc4dfe0);scene.fog=new THREE.Fog(0xc4dfe0,60,150);cam=new THREE.PerspectiveCamera(38,1,.5,220);
+ scene=new THREE.Scene;scene.background=new THREE.Color(0xc4dfe0);scene.fog=new THREE.Fog(0xc4dfe0,60,150);cam=new THREE.PerspectiveCamera(38,1,.5,420);
  hemi=new THREE.HemisphereLight(0xe6f3ff,0x6a7048,.62);scene.add(hemi);sun=new THREE.DirectionalLight(0xffecc4,.72);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;scene.add(sun,sun.target);
  // Terrain: shared vertices, smoothed coast, colours blended between tiles
  const w1=W+1,n=w1*(H+1),vx=new Float32Array(n),vz=new Float32Array(n),coast=new Uint8Array(n),sd=new Float32Array(n).fill(9);
@@ -468,21 +483,23 @@ function initScene(){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=ter[I(x,y)]===SEA;if(x+1<W&&(ter[I(x+1,y)]===SEA)!==t)strip(x+1,y,x+1,y+1);if(y+1<H&&(ter[I(x,y+1)]===SEA)!==t)strip(x,y+1,x+1,y+1)}
   const fg=new THREE.BufferGeometry;fg.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));foam=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide}));scene.add(foam)}
  // The land carries on past the eastern and northern edges, so the map does not end in a cliff
- const edge=(x,z,w,d,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({color:c}));m.rotation.x=-Math.PI/2;m.position.set(x,.05,z);scene.add(m)};edge(W+60,H/2,120,H+240,0x2f6338);edge((W+11)/2,-60,W-11,120,0x75a04a);edge((W+38)/2,H+60,W-38,120,0x75a04a);
- seaN=rippleTex();seaN.repeat.set(95,95);const sea=new THREE.Mesh(new THREE.PlaneGeometry(420,420),new THREE.MeshPhongMaterial({color:0x3f97a8,transparent:true,opacity:.66,normalMap:seaN,normalScale:new THREE.Vector2(.22,.22),shininess:45,specular:0x121818}));sea.rotation.x=-Math.PI/2;sea.position.set(W/2,-.01,H/2);sea.receiveShadow=true;scene.add(sea);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(420,420),new THREE.MeshLambertMaterial({color:0x1f6a86}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,-1.5,H/2);scene.add(floor);
- const rm=new THREE.MeshPhongMaterial({color:0x5b9c9e,shininess:60,specular:0x667a70});
+ const edge=(x,z,w,d,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({color:c}));m.rotation.x=-Math.PI/2;m.position.set(x,.05,z);scene.add(m)};edge(W+60,H/2,120,H+240,0x2f6338);edge((W+11)/2,-60,W-11,120,0x75a04a);edge((W+70)/2,H+60,W-70,120,0x75a04a);
+ seaN=rippleTex();seaN.repeat.set(127,127);const sea=new THREE.Mesh(new THREE.PlaneGeometry(560,560),new THREE.MeshPhongMaterial({color:0x3f97a8,transparent:true,opacity:.66,normalMap:seaN,normalScale:new THREE.Vector2(.22,.22),shininess:45,specular:0x121818}));sea.rotation.x=-Math.PI/2;sea.position.set(W/2,-.01,H/2);sea.receiveShadow=true;scene.add(sea);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(560,560),new THREE.MeshLambertMaterial({color:0x1f6a86}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,-1.5,H/2);scene.add(floor);
+ const rm=new THREE.MeshLambertMaterial({color:0x5fa3a6});
  for(const [p,wd] of RIV){let q=p.map(([x,y])=>[x+.5,y+.5]);for(let k=0;k<3;k++){const o=[q[0]];for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}o.push(q[q.length-1]);q=o}
   const P=[],J=[],nn=[];q.forEach((a,i)=>{const b=q[Math.min(q.length-1,i+1)],z=q[Math.max(0,i-1)],dx=b[0]-z[0],dy=b[1]-z[1],L=Math.hypot(dx,dy)||1;P.push(a[0]-dy/L*wd/2,.135,a[1]+dx/L*wd/2,a[0]+dy/L*wd/2,.135,a[1]-dx/L*wd/2);nn.push(0,1,0,0,1,0);if(i)J.push(2*i-2,2*i,2*i-1,2*i,2*i+1,2*i-1)});
   const e=new THREE.BufferGeometry;e.setAttribute('position',new THREE.Float32BufferAttribute(P,3));e.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));e.setIndex(J);const m=new THREE.Mesh(e,rm);m.receiveShadow=true;scene.add(m)}
  models();
+ // Hills beyond the eastern edge
+ inst('far',ball(),1700,{flat:1});for(let k=0;k<1700;k++){const a=hash(k,3),b=hash(k,7),z=2.2+hash(k,9)*2.4;put(G.far,W+a*a*60-.5,.2+hash(k,5)*1.2,b*(H+30)-15,z,1.6+hash(k,2)*1.6,z,a*6,0,LEAF[k%5])}done('far');
  G.pre=new THREE.Line(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0xffe14a,depthTest:false}));G.pre.renderOrder=5;G.pre.frustumCulled=false;scene.add(G.pre);
  inst('dot',BOX,400,{mat:new THREE.MeshBasicMaterial({color:0xffd23f,depthTest:false}),flat:1,glow:1});G.dot.renderOrder=6;
  G.frm=new THREE.LineLoop(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0xffffff,depthTest:false}));G.frm.renderOrder=7;G.frm.frustumCulled=false;scene.add(G.frm);quality()}
 function quality(){ren.setPixelRatio(hi?Math.min(2,devicePixelRatio):1);sun.castShadow=hi;dirty=true}
 function seg(q,i,d,w,h,lift,col){const x=X(i)+.5,y=Y(i)+.5,ex=x+D[d][0]/2,ey=y+D[d][1]/2,a=Math.max(.08,th[i]),b=Math.max(.08,ground(ex,ey)),L=Math.hypot(ex-x,ey-y);put(q,(x+ex)/2,(a+b)/2+lift,(y+ey)/2,w,h,Math.hypot(L,b-a)+.02,Math.atan2(ex-x,ey-y),-Math.atan2(b-a,L),col)}
 const WALL=[0xf6eedc,0xf0d9a8,0xc9dfd6,0xf2c6ae,0xcfd9ea,0xf3e3b0],LEAF=[0x3f7d3c,0x4d8a40,0x2f6a38,0x5b9244,0x37753f];
-const ST=['karst','win','tree','palm','plot','shop','kpg','mosque','tower','box','gab','cyl','road','trk','girder','arrow'];
+const ST=[...TRK,'karst','win','tree','palm','plot','shop','kpg','mosque','tower','box','gab','cyl','road','trk','girder','arrow'];
 function redraw(){dirty=false;for(const k of ST)G[k].count=0;const B=(x,y,z,a,b,c,col,ry=0)=>put(G.box,x,y+b/2,z,a,b,c,ry,0,col),RF=(x,y,z,a,b,c,col,ry=0)=>put(G.gab,x,y,z,a,b,c,ry,0,col);
  for(let i=0;i<N;i++){const tx=X(i),ty=Y(i),x=tx+.5,y=ty+.5,h=hash(tx*3,ty*7),r2=hash(ty*5,tx*2),used=bld[i]||S.road[i]||S.rail[i]||stopAt.has(i);
   for(let d=0;d<8;d++){const rv=ter[i]===RIVER||ter[i]===NAV;if(linked('road',i,d)){seg(G.road,i,d,.34,.04,.05,0xb98f62);if(rv)seg(G.girder,i,d,.8,.8,.06)}if(linked('rail',i,d)){seg(G.trk,i,d,1,1,.07);if(rv)seg(G.girder,i,d,1,1,.08)}}
@@ -490,10 +507,13 @@ function redraw(){dirty=false;for(const k of ST)G[k].count=0;const B=(x,y,z,a,b,
   if(padi&&h<.72&&!near){put(G.plot,x,g+.03,y,1,1,1,0,0,[0xbfc04a,0x8fb346,0xd9c455,0x79b08c][r2*4|0]);continue}
   if(near||padi){if(h<.42)put(G.palm,x+r2*.5-.25,g-.03,y+h*.8-.2,1,.75+r2*.5,1,h*9,0);if(!padi&&r2<.25)put(G.tree,x+.2,g-.03,y-.2,.5,.5,.5,h*6,0,LEAF[r2*17%5|0]);continue}
   if(isKarst(tx,ty)){const k=1+h*.9;put(G.karst,x,g-.08,y,1.15,k,1.15,r2*6);continue}
-  const dens=.16+Math.min(.84,Math.max(0,g-.22)*1.5);for(let k=0;k<(g>.7?2:1);k++){const a=hash(tx+k*31,ty*2+k),b=hash(tx*2,ty+k*17);if(a<dens){const s=.6+b*.5+(g>.6?.2:0);put(G.tree,x+(b-.5)*.7+(k?.2:0),g-.06,y+(hash(b,a)-.5)*.7,s*1.05,s,s*1.05,a*6,0,LEAF[b*31%5|0])}}}
+  const dens=.16+Math.min(.84,Math.max(0,g-.22)*1.5);const tb=G['tr'+((ty/BS|0)*BX+(tx/BS|0))];for(let k=0;k<1;k++){const a=hash(tx+k*31,ty*2+k),b=hash(tx*2,ty+k*17);if(a<dens){const s=.6+b*.5+(g>.6?.2:0);put(tb,x+(b-.5)*.7+(k?.2:0),g-.06,y+(hash(b,a)-.5)*.7,s*1.05,s,s*1.05,a*6,0,LEAF[b*31%5|0])}}}
+ for(const k of TRK)G[k].near=G[k].count;
+ for(let i=0;i<N;i++){const g=th[i],tx=X(i),ty=Y(i);if(g<=.7||ter[i]||bld[i]||S.road[i]||S.rail[i]||stopAt.has(i)||isKarst(tx,ty)||(tx<25&&ty>19&&ty<36))continue;const a=hash(tx+31,ty*2+1),b=hash(tx*2,ty+17),s=.8+b*.5;if(a<.8)put(G['tr'+((ty/BS|0)*BX+(tx/BS|0))],tx+.7+(b-.5)*.7,g-.06,ty+.5+(hash(b,a)-.5)*.7,s*1.05,s,s*1.05,a*6,0,LEAF[b*31%5|0])}
+ for(const k of TRK)G[k].full=G[k].count;
  for(const t of S.towns)t.b.forEach((i,k)=>{const x=X(i)+.5,y=Y(i)+.5,r=hash(X(i),Y(i)),g=th[i],dx=X(i)-t.x,dy=Y(i)-t.y,dc=Math.hypot(dx,dy),ry=Math.abs(dx)<Math.abs(dy)?(dx>0?-Math.PI/2:Math.PI/2):(dy>0?Math.PI:0);
   if(k===4){put(G.mosque,x,g,y,1.1,1.1,1.1,ry);return}
-  if(k===2&&[0,5,13].includes(t.id)){E.set(0,0,0);put(G.tower,x,g,y,1,t.id===13?1.25:1.1,1,0,t.id===13?.09:0);return}
+  if(k===2&&[0,5,13,19].includes(t.id)){E.set(0,0,0);put(G.tower,x,g,y,1,t.id===13?1.25:1.1,1,0,t.id===13?.09:0);return}
   const sh=dc<2.3+t.pop/9000;for(const o of [-.2,.2])if(hash(i,o*50+k)<.8){const f=sh?.3:.27,hy=sh?.42*(1+Math.max(0,1.6-dc*.4)*.35*Math.min(1.6,t.pop/6000)+r*.15):.3,a=sh?ry:ry+(r-.5)*.5;put(G.win,x+Math.cos(a)*o+Math.sin(a)*f,g+hy,y-Math.sin(a)*o+Math.cos(a)*f,.15,sh?.17:.1,.03,a,0,0xffd27a)}
   if(sh)put(G.shop,x,g-.02,y,1.06,1+Math.max(0,1.6-dc*.4)*.35*Math.min(1.6,t.pop/6000)+r*.15,1,ry,0,WALL[hash(Y(i),X(i))*6|0]);
   else{put(G.kpg,x,g,y,1,1,1,ry+(r-.5)*.5,0,[0xd9b98a,0xc79f6c,0xe6d6b0,0xa9c0b4][r*4|0]);put(G.palm,x+.42,g-.03,y-.36,.9,.7+r*.4,.9,r*9)}});
@@ -512,7 +532,8 @@ function redraw(){dirty=false;for(const k of ST)G[k].count=0;const B=(x,y,z,a,b,
  done(...ST);makeLabels()}
 const VM={cart:'cart',gharry:'gharry',bus:'bus',lorry:'lorry',tong:'tong',steamer:'ship'},VL=['man','crate','loco','coach','wagon','load','cart','gharry','bus','lorry','tong','ship','glow'];
 let puffs=[],pq=0;
-function drawVehs(dt){for(const k of VL)G[k].count=0;const emit=(pq+=dt)>.16&&speed>0&&!calm&&hi;if(emit)pq=0;daylight(dt);
+function cull(){const far=C.d>58,rad=C.d*1.35+BS;for(let k=0;k<TRK.length;k++){const q=G[TRK[k]],x=(k%BX+.5)*BS,y=((k/BX|0)+.5)*BS,fx=C.x-Math.sin(C.a)*C.d*.35,fy=C.y-Math.cos(C.a)*C.d*.35;q.visible=Math.hypot(x-fx,y-fy)<rad;q.count=far||!hi?q.near:q.full}}
+function drawVehs(dt){cull();for(const k of VL)G[k].count=0;const emit=(pq+=dt)>.16&&speed>0&&!calm&&hi;if(emit)pq=0;daylight(dt);
  if(C.d<46)for(const s of S.stops){let pn=0,fr=0;for(const e of s.q)e.c==='pax'?pn+=e.q:fr+=e.q;const g=s.m==='water'?(ter[s.i]===NAV?.25:.11):Math.max(.06,th[s.i])+(s.m==='rail'?.13:.1),k=s.m==='water'?0:(s.m==='rail'?S.rail:S.road)[s.i],d=k?[...Array(8).keys()].find(d=>k>>d&1):2,a=Math.atan2(D[d][0],D[d][1]),at2=(u,w)=>[X(s.i)+.5+Math.cos(a)*u+Math.sin(a)*w,Y(s.i)+.5-Math.sin(a)*u+Math.cos(a)*w],off=s.m==='road'?.28:s.m==='rail'?.23:.1;
   for(let j=0,n=Math.min(9,Math.ceil(pn/14));j<n;j++){const [x,y]=at2(off+hash(j,s.i)*.05,-.42+j*.1);put(G.man,x,g,y,1,.9+hash(s.i,j)*.25,1,j*2,0,[0xf0ead8,0xb5433a,0x3d6f8c,0x4f8a55,0xd9a93a,0x8a4f7c][(hash(j+2,s.i)*6)|0])}
   for(let j=0,n=Math.min(8,Math.ceil(fr/25));j<n;j++){const [x,y]=at2(-(s.m==='rail'?.34:.3),-.36+(j%4)*.14);put(G.crate,x,g+(j>3?.1:0),y,1,1,1,a+j)}}
@@ -533,7 +554,7 @@ function makeLabels(){labels.textContent='';LB=[];const add=(c,t,x,y,h,far)=>{co
 function placeLabels(){const w=view.clientWidth,h=view.clientHeight,v=V(0,0,0),boxes=[];for(const l of LB){let on=C.d<l.far;if(on){v.set(l.x,Math.max(0,ground(l.x,l.y))+l.h,l.y).project(cam);on=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;if(on){const x=(v.x+1)/2*w,y=(1-v.y)/2*h;l.w=l.w||l.e.offsetWidth;const b=[x-l.w/2,y-20,x+l.w/2,y];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))on=false;else{boxes.push(b);l.e.style.transform=`translate(${b[0]|0}px,${b[1]|0}px)`}}}l.e.style.visibility=on?'':'hidden'}}
 window.pop=(s,n)=>{if(speed>3||document.hidden)return;const v=V(X(s.i)+.5,1,Y(s.i)+.5).project(cam);if(v.z>1)return;const e=document.createElement('div');e.className='lb';e.style.cssText=`background:#1f6b3a;color:#fff;left:${(v.x+1)/2*view.clientWidth}px;top:${(1-v.y)/2*view.clientHeight-30}px`;e.textContent='+'+$m(n);labels.append(e);setTimeout(()=>e.remove(),1400)};
 /* ---------- Camera ---------- */
-function setCam(){C.d=Math.max(9,Math.min(95,C.d));C.x=Math.max(0,Math.min(W,C.x));C.y=Math.max(0,Math.min(H,C.y));const c=Math.cos(C.p)*C.d,g=Math.max(0,ground(C.x,C.y));cam.position.set(C.x+Math.sin(C.a)*c,g+Math.sin(C.p)*C.d,C.y+Math.cos(C.a)*c);cam.lookAt(C.x,g,C.y);cam.updateMatrixWorld();if(hi){const r=Math.max(9,Math.min(46,C.d*.75)),q=sun.shadow.camera,k=r/1024*2,tx=Math.round(C.x/k)*k,tz=Math.round(C.y/k)*k;sun.target.position.set(tx,0,tz);sun.position.set(tx-26,38,tz-16);if(q.right!==r){q.left=-r;q.right=r;q.top=r;q.bottom=-r;q.near=1;q.far=110;q.updateProjectionMatrix()}}}
+function setCam(){C.d=Math.max(9,Math.min(135,C.d));scene.fog.near=Math.max(60,C.d*1.15);scene.fog.far=Math.max(150,C.d*2.7);C.x=Math.max(0,Math.min(W,C.x));C.y=Math.max(0,Math.min(H,C.y));const c=Math.cos(C.p)*C.d,g=Math.max(0,ground(C.x,C.y));cam.position.set(C.x+Math.sin(C.a)*c,g+Math.sin(C.p)*C.d,C.y+Math.cos(C.a)*c);cam.lookAt(C.x,g,C.y);cam.updateMatrixWorld();if(hi){const r=Math.max(9,Math.min(46,C.d*.75)),q=sun.shadow.camera,k=r/1024*2,tx=Math.round(C.x/k)*k,tz=Math.round(C.y/k)*k;sun.target.position.set(tx,0,tz);sun.position.set(tx-26,38,tz-16);if(q.right!==r){q.left=-r;q.right=r;q.top=r;q.bottom=-r;q.near=1;q.far=110;q.updateProjectionMatrix()}}}
 function size(){const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 const ray=new THREE.Raycaster;
 function tileAt(px,py){const r=view.getBoundingClientRect();ray.setFromCamera({x:(px-r.left)/r.width*2-1,y:1-(py-r.top)/r.height*2},cam);const h=ray.intersectObject(terr)[0];if(h)return Math.min(N-1,h.faceIndex>>1);return -1}
@@ -588,9 +609,9 @@ function sell(v){S.money+=worth(v);S.vehs=S.vehs.filter(q=>q!==v)}
 function dropLine(l){S.vehs.filter(v=>v.l===l.id).forEach(sell);S.lines=S.lines.filter(q=>q!==l)}
 function doUndo(){if(!undo)return;S[undo.m]=undo.old;S.sig=undo.sig;S.money+=undo.cost;S.yr.build-=undo.cost;undo=null;derive();setTool(null);toast('Last build undone and refunded.');tools()}
 /* ---------- Panels ---------- */
-const TB=[['rail','Railway'],['srail','Station'],['dbl','Double track'],['sig','Signal'],['road','Road'],['sroad','Road stop'],['swater','Jetty'],['dem','Remove'],['undo','Undo'],['lines','Lines'],['fin','Finance'],['goals','Goals'],['story','Story'],['help','How to play']];
+const TB=[['rail','Railway'],['srail','Station'],['dbl','Double track'],['sig','Signal'],['road','Road'],['sroad','Road stop'],['swater','Jetty'],['dem','Remove'],['undo','Undo'],['map','Map'],['lines','Lines'],['fin','Finance'],['goals','Goals'],['story','Story'],['help','How to play']];
 function tools(){el('tools').innerHTML=TB.map(([k,n])=>`<button id="t-${k}" class="${tool===k||panel===k?'on':''}" ${k==='undo'&&!undo?'disabled':''}>${n}</button>`).join('');TB.forEach(([k])=>el('t-'+k).onclick=()=>{if(k==='undo')doUndo();else if(START[k])setTool(k);else{if(tool)setTool(null);openPanel(panel===k?null:k)}})}
-function openPanel(k,id){panel=k;sel=id;if(k!=='new')pick=[];el('panel').hidden=!k;el('panel').scrollTop=0;render();tools()}
+function openPanel(k,id){panel=k;sel=id;if(k!=='new')pick=[];el('panel').hidden=!k;el('panel').scrollTop=0;render();if(k==='map')drawMap();tools()}
 el('x').onclick=()=>openPanel(null);
 const amt=(c,q)=>`${Math.round(q).toLocaleString('en')}${CARGO[c][1]?' '+CARGO[c][1]:''} ${CARGO[c][0].toLowerCase()}`;
 const ACT={};window.act=(k,a)=>{ACT[k](a);render();save()};
@@ -613,7 +634,7 @@ Object.assign(ACT,{
  reset:()=>{if(sure!=='r'){sure='r';toast('Press again to erase this company and start over.');setTimeout(()=>{sure=null},4000);return}sure=null;newGame();initStory();setSpeed(1);C.x=30;C.y=41;openPanel('help')}});
 let sure=null;
 const P={
- help:()=>`<h2>How to play</h2><p>It is 1900. You own the railway from Taiping to Port Weld and one train. Build it into a network across Perak and Penang.</p>
+ help:()=>`<h2>How to play</h2><p>It is 1900. You own the railway from Taiping to Port Weld and one train. Build it into a network across Penang, Perak and Selangor.</p>
  <h3>To open a new route</h3><div class="row"><span><b>Build the way.</b> Choose Railway or Road, tap the start, tap the end, then Build.</span></div><div class="row"><span><b>Add a stop at each end.</b> Each one serves everything within ${R} tiles.</span></div><div class="row"><span><b>Make a line.</b> Open Lines, press New line, and pick the stops in order.</span></div><div class="row"><span><b>Buy vehicles</b> for the line. They load, travel and earn by themselves.</span></div>
  <h3>When you have more than one train</h3><p>On single track, one train waits at the station until the other has passed. Use <b>Double track</b> between two stations, or on part of the way, so trains can pass. Signals show red when the track ahead is taken.</p>
  <h3>Changing lines</h3><p>Passengers and cargo change by themselves where two lines share a stop, or where two stops are within ${R} tiles of each other. Put a jetty near a station and people ride the train, then the ferry. You are paid for the whole trip when they arrive.</p>
@@ -653,13 +674,18 @@ function finale(r){const draw=()=>{const E=ENDS[S.st.end],q=S.st,n=x=>Math.round
  if(q.map)ln.push(TX('The land by the river still has the same families on it.','Tanah di tepi sungai itu masih didiami keluarga yang sama.'));else if(q.land)ln.push(TX('Rubber trees stand in rows where the orchards were.','Pokok getah berbaris di tempat bekas dusun.'));
  sheet(`${head(r.e)}<h2 tabindex="-1">${lang?E[1]:E[0]}</h2>${para(L(E[2]))}<p>${ln.join(' ')}</p>${bars()}<p>${TX(`In twenty years you carried ${n(S.del.pax)} passengers and ${n(S.del.ore+S.del.tin)} t of tin and ore.`,`Dalam dua puluh tahun, tuan membawa ${n(S.del.pax)} penumpang dan ${n(S.del.ore+S.del.tin)} t timah dan bijih.`)}</p><p>${fxT(r.fx)}</p><div class="acts"><button class="go" id="lk">${TX('Keep playing','Terus bermain')}</button></div>`);bindLang(draw);el('lk').onclick=shut};draw()}
 function bars(){const u={r:TX('Higher means cheaper building','Lebih tinggi, kos bina lebih murah'),k:TX('Higher means more passengers','Lebih tinggi, lebih ramai penumpang'),t:TX('Higher means more freight','Lebih tinggi, lebih banyak kargo')};return ['r','k','t'].map(f=>`<div class="rep"><span><b>${L(FAC[f])}</b> ${Math.round(S.st[f])}<small>${u[f]}</small></span><i><u style="width:${S.st[f]}%;background:${S.st[f]<35?'var(--red)':'var(--go)'}"></u></i></div>`).join('')}
-P.story=()=>{initStory();const q=S.st,next=TALE.find(e=>!(e.id in q.log)&&e.id!==q.cur&&(e.late||S.day<e.at+900));return `<h2>${TX('Story','Jalan cerita')}</h2><p>${TX('Perak, 1900 to 1920. The Sultan reigns, the British Resident “advises”, and you own a railway.','Perak, 1900 hingga 1920. Sultan bertakhta, Residen British “menasihati”, dan tuan memiliki kereta api.')}</p>${q.on?bars():''}
+P.story=()=>{initStory();const q=S.st,next=TALE.find(e=>!(e.id in q.log)&&e.id!==q.cur&&(e.late||S.day<e.at+900));return `<h2>${TX('Story','Jalan cerita')}</h2><p>${TX('Perak and Selangor, 1900 to 1920. The Sultan reigns, the British Resident “advises”, and you own a railway.','Perak dan Selangor, 1900 hingga 1920. Sultan bertakhta, Residen British “menasihati”, dan tuan memiliki kereta api.')}</p>${q.on?bars():''}
  ${q.tasks.length?`<h3>${TX('Your promises','Janji tuan')}</h3>`+q.tasks.map(k=>{const T=TASK[k.id];return `<div class="row"><span><b>${L(T.t)}</b><small>${Math.max(0,Math.floor(T.v()-k.b))} / ${T.n}. ${TX('Due','Sebelum')} ${fmt(k.end)}</small></span></div>`}).join(''):''}
  <h3>${TX('What you decided','Keputusan tuan')}</h3>${TALE.filter(e=>e.id in q.log).reverse().map(e=>`<div class="row"><span><b>${L(e.ti)}</b><small>${L(e.ch[q.log[e.id]].a)}</small></span></div>`).join('')||`<p>${TX('Nothing yet.','Belum ada.')}</p>`}
  ${q.on&&next?`<p>${TX('Next letter: around','Surat seterusnya: sekitar')} ${dt8(Math.max(next.at,S.day)).getUTCFullYear()}.</p>`:''}
  <div class="acts">${btn('lang',0,lang?'English':'Bahasa Melayu')}${btn('tale',0,q.on?TX('Story: on','Cerita: hidup'):TX('Story: off','Cerita: mati'),q.on?'on':'')}</div><small>${TX('The people in this story are invented. Notes marked “True history” are real.','Watak dalam cerita ini rekaan. Nota “Sejarah sebenar” adalah fakta.')}</small>`};
 ACT.lang=()=>{lang=1-lang;try{localStorage.setItem('perak-lang',lang)}catch(e){}};ACT.tale=()=>{S.st.on=S.st.on?0:1;if(!S.st.on)S.st.cur=null};
 window.broke=()=>openPanel('broke');
+P.map=()=>`<h2>Map</h2><p>Tap anywhere to go there.</p><canvas id="mm" width="${W*4}" height="${H*4}" style="width:100%;display:block;border-radius:8px;cursor:pointer" role="img" aria-label="Overview map of Penang, Perak and Selangor"></canvas>`;
+let base=null;function drawMap(){const c=el('mm');if(!c)return;const g=c.getContext('2d');if(!base){base=document.createElement('canvas');base.width=W;base.height=H;const b=base.getContext('2d'),d=b.createImageData(W,H);for(let i=0;i<N;i++){const t=th[i],o=ter[i]?[74,156,176]:[Math.max(52,140-t*26),Math.max(98,172-t*20),Math.max(58,92-t*9)];d.data.set([...o,255],i*4)}b.putImageData(d,0,0)}
+ g.imageSmoothingEnabled=false;g.drawImage(base,0,0,W*4,H*4);for(const [m,col,w] of [['road','#a9713f',2],['rail','#1b1a17',2.6]]){g.strokeStyle=col;g.lineWidth=w;g.beginPath();for(let i=0;i<N;i++)if(S[m][i])for(let d=0;d<4;d++)if(linked(m,i,d)){const x=X(i)*4+2,y=Y(i)*4+2;g.moveTo(x,y);g.lineTo(x+D[d][0]*4,y+D[d][1]*4)}g.stroke()}
+ g.fillStyle='#ffd23f';for(const v of S.vehs)if(v.ti!=null)g.fillRect(X(v.ti)*4-1,Y(v.ti)*4-1,6,6);g.font='600 15px Overpass,sans-serif';g.textBaseline='middle';const bx=[];for(const t of [...S.towns].sort((a,b)=>b.pop-a.pop)){const x=t.x*4+2,y=t.y*4+2;g.fillStyle='#a3241b';g.beginPath();g.arc(x,y,t.pop>5000?6:4,0,7);g.fill();const w=g.measureText(t.n).width;let lx=x+9;if(lx+w>W*4-4)lx=x-9-w;const q=[lx,y-8,lx+w,y+8];if(bx.some(b=>q[0]<b[2]&&q[2]>b[0]&&q[1]<b[3]&&q[3]>b[1]))continue;bx.push(q);g.lineWidth=4;g.strokeStyle='#ffffffe0';g.strokeText(t.n,lx,y);g.fillStyle='#1b1a17';g.fillText(t.n,lx,y)}
+ g.strokeStyle='#fff';g.lineWidth=2.5;const s=C.d*.32*4;g.strokeRect(C.x*4-s,C.y*4-s,s*2,s*2);c.onclick=e=>{const r=c.getBoundingClientRect();C.x=(e.clientX-r.left)/r.width*W;C.y=(e.clientY-r.top)/r.height*H;C.d=Math.min(C.d,38);drawMap()}}
 let lastH='';function render(){if(!panel)return;const h=P[panel]();if(!panel||h===lastH&&el('pb').innerHTML)return;const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,v=a&&a.dataset&&a.dataset.a;lastH=h;el('pb').innerHTML=h;if(k){const b=[...el('pb').querySelectorAll('button')].find(b=>b.dataset.k===k&&b.dataset.a===v);if(b)b.focus({preventScroll:true})}}
 let tt;window.toast=m=>{const t=el('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4200)};
 const fmt=d=>{const q=dt8(d);return q.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][q.getUTCMonth()]+' '+q.getUTCFullYear()};
@@ -669,9 +695,9 @@ el('zi').onclick=()=>C.d*=.75;el('zo').onclick=()=>C.d*=1.33;el('zr').onclick=()
 /* ---------- Loop ---------- */
 let pt=0,ht=0,press=false,slow=0,seen=0;addEventListener('pointerdown',()=>press=true,true);addEventListener('pointerup',()=>setTimeout(()=>press=false,0),true);addEventListener('pointercancel',()=>press=false,true);
 function loop(t){requestAnimationFrame(loop);const raw=t-pt,dt=Math.min(.1,raw/1000);pt=t;if(hi&&!document.hidden&&raw<1000&&++seen>30){slow=raw>55?slow+1:Math.max(0,slow-2);if(slow>70){hi=false;quality();toast('Graphics set to Simple so the game runs smoothly. You can change this in How to play.')}}if(speed)advance(dt*speed);if(dirty)redraw();doHover();setCam();drawVehs(dt);placeLabels();ren.render(scene,cam);
- if(t-ht>400){ht=t;el('money').textContent=$m(S.money);el('money').className=S.money<0?'neg':'';el('date').textContent=fmt(S.day);if(!press)render()}}
+ if(t-ht>400){ht=t;el('money').textContent=$m(S.money);el('money').className=S.money<0?'neg':'';el('date').textContent=fmt(S.day);if(!press){render();if(panel==='map')drawMap()}}}
 let begun=false;
-function start(d){if(begun)return;begun=true;makeTerrain();let ok=false;const tryLoad=s=>{try{const q=JSON.parse(s);if(q&&q.v===1&&q.road.length===N){S=q;S.sig=S.sig||new Array(N).fill(0);S.vehs.forEach(v=>{v.nv=null;v.c=v.c.filter(x=>x.h)});S.stops.forEach(s=>{s.q=s.q||[];delete s.w;const c=cover(s.i);s.t=c.t;s.ids=c.n});rtKey='';derive();ok=true}}catch(e){}};if(d&&d.s)tryLoad(d.s);if(!ok){try{tryLoad(localStorage.getItem(KEY)||'')}catch(e){}}if(!ok)newGame();
+function start(d){if(begun)return;begun=true;makeTerrain();let ok=false;const tryLoad=s=>{try{const q=JSON.parse(s);if(q&&q.v===1&&q.road.length===OLDW*OLDH)grow(q);if(q&&q.v===1&&q.road.length===N){S=q;S.sig=S.sig||new Array(N).fill(0);S.vehs.forEach(v=>{v.nv=null;v.c=v.c.filter(x=>x.h)});S.stops.forEach(s=>{s.q=s.q||[];delete s.w;const c=cover(s.i);s.t=c.t;s.ids=c.n});rtKey='';if(S.towns.length<TOWNS.length||S.inds.length<INDS.length){settleMap();setTimeout(()=>toast('The map now reaches Selangor and Kuala Lumpur. Open Map to look around.'),1500)}derive();ok=true}}catch(e){}};if(d&&d.s)tryLoad(d.s);if(!ok){try{tryLoad(localStorage.getItem(KEY)||'')}catch(e){}}if(!ok)newGame();
  try{initScene()}catch(e){el('load').textContent='This game needs WebGL, and this browser has it turned off. Try another browser or device.';return}
  el('load').remove();size();bindInput();tools();setSpeed(1);if(view.clientWidth<620)C.d=24;C.x=34;C.y=41;if(!ok)openPanel('help');initStory();if(S.st.cur)letter();requestAnimationFrame(t=>{pt=t;loop(t)})}
 addEventListener('pagehide',()=>{if(S)save()});

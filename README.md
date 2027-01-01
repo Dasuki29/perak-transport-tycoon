@@ -1,6 +1,6 @@
 # Perak transport tycoon
 
-Game pengangkutan 3D yang berlatarkan Perak dan Pulau Pinang, bermula tahun 1900. Bina jalan, landasan kereta api dan jeti, buat laluan, beli kenderaan, dan cuba untung.
+Game pengangkutan 3D yang berlatarkan Pulau Pinang, Perak dan Selangor, bermula tahun 1900. Bina jalan, landasan kereta api dan jeti, buat laluan, beli kenderaan, dan cuba untung.
 
 Versi ujian.
 
@@ -34,7 +34,7 @@ Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untu
 
 ## Jalan cerita
 
-Dua belas surat dari 1900 hingga 1920, dalam Bahasa Melayu atau Inggeris. Keputusan anda mengubah hubungan dengan Pejabat Residen, Rakyat dan Tauke, dan ada tiga pengakhiran. Watak-wataknya rekaan. Nota "Sejarah sebenar" adalah fakta. Cerita boleh dimatikan dalam **Story**.
+Tiga belas surat dari 1900 hingga 1920, dalam Bahasa Melayu atau Inggeris. Keputusan anda mengubah hubungan dengan Pejabat Residen, Rakyat dan Tauke, dan ada tiga pengakhiran. Watak-wataknya rekaan. Nota "Sejarah sebenar" adalah fakta. Cerita boleh dimatikan dalam **Story**.
 
 ## Belum ada
 
