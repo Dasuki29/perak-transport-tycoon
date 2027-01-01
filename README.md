@@ -2,7 +2,7 @@
 
 Game pengangkutan 3D yang berlatarkan Perak dan Pulau Pinang, bermula tahun 1900. Bina jalan, landasan kereta api dan jeti, buat laluan, beli kenderaan, dan cuba untung.
 
-Versi ujian pertama, grafik asas.
+Versi ujian.
 
 ## Cara buka
 
@@ -17,6 +17,9 @@ Atau muat turun `index.html` dan buka dalam browser. Internet diperlukan untuk m
 3. **Lines**, kemudian **New line**: pilih perhentian mengikut turutan.
 4. Beli kenderaan untuk laluan itu.
 5. Ada lebih satu kereta api? Guna **Double track** antara dua stesen supaya kereta api boleh berselisih. Di landasan tunggal, kereta api menunggu giliran.
+6. Penumpang dan kargo bertukar laluan sendiri di perhentian yang sama, atau antara dua perhentian yang jaraknya 3 petak atau kurang.
+
+Kalau game perlahan, buka **How to play** dan tukar **Graphics** kepada Simple.
 
 | Kargo | Hantar ke |
 | --- | --- |
@@ -29,7 +32,6 @@ Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untu
 
 ## Belum ada
 
-- Pertukaran penumpang dan kargo antara laluan
 - Bunyi
 - Simpanan antara peranti (game disimpan dalam browser sahaja)
 
