@@ -35,6 +35,8 @@ Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untu
 
 Tekan **BM** di atas untuk bahasa Melayu, atau **EN** untuk bahasa Inggeris. Tekan lombong, ladang atau dok untuk pilih ke mana kargonya dihantar.
 
+Kenderaan jadi uzur dan perlu diganti, dan dua syarikat pesaing rekaan membina laluan sendiri. Tetapkan tambang atau beli pesaing dalam **Pesaing** (Rivals).
+
 ## Jalan cerita
 
 Tiga belas surat dari 1900 hingga 1920, dalam Bahasa Melayu atau Inggeris. Keputusan anda mengubah hubungan dengan Pejabat Residen, Rakyat dan Tauke, dan ada tiga pengakhiran. Watak-wataknya rekaan. Nota "Sejarah sebenar" adalah fakta. Cerita boleh dimatikan dalam **Story**.
