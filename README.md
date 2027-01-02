@@ -35,7 +35,7 @@ Kawalan: seret untuk gerak, scroll atau cubit untuk zum, seret butang kanan untu
 
 Tekan **BM** di atas untuk bahasa Melayu, atau **EN** untuk bahasa Inggeris. Tekan lombong, ladang atau dok untuk pilih ke mana kargonya dihantar.
 
-Kenderaan jadi uzur dan perlu diganti, dan dua syarikat pesaing rekaan membina laluan sendiri. Tetapkan tambang atau beli pesaing dalam **Pesaing** (Rivals).
+Kenderaan jadi uzur dan perlu diganti, dan dua syarikat pesaing rekaan membina laluan sendiri. Mereka melancarkan perang tambang dan berebut kontrak lombong dengan anda. Lawan, tetapkan tambang atau beli pesaing dalam **Pesaing** (Rivals).
 
 ## Jalan cerita
 
